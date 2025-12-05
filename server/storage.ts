@@ -1,38 +1,190 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from './db';
+import { users, connections, messages, reviews, type User, type InsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview } from '@shared/schema';
+import { eq, and, or, sql, desc, asc } from 'drizzle-orm';
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[] }): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
+  
+  createConnection(connection: InsertConnection): Promise<Connection>;
+  getConnections(userId: string, status?: string): Promise<Connection[]>;
+  updateConnectionStatus(id: string, status: string): Promise<Connection | undefined>;
+  
+  createMessage(message: InsertMessage): Promise<Message>;
+  getConversation(userId: string, otherUserId: string): Promise<Message[]>;
+  markAsRead(messageId: string): Promise<Message | undefined>;
+  getUnreadCount(userId: string): Promise<number>;
+  
+  createReview(review: InsertReview): Promise<Review>;
+  getUserReviews(userId: string): Promise<Review[]>;
+  calculateAverageSafetyRating(userId: string): Promise<number>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DrizzleStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return result[0];
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    return result[0];
+  }
+
+  async getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[] }): Promise<User[]> {
+    let query = db.select().from(users);
+    
+    if (filters) {
+      const conditions = [];
+      
+      if (filters.minAge !== undefined) {
+        conditions.push(sql`${users.age} >= ${filters.minAge}`);
+      }
+      
+      if (filters.maxAge !== undefined) {
+        conditions.push(sql`${users.age} <= ${filters.maxAge}`);
+      }
+      
+      if (filters.location) {
+        conditions.push(sql`${users.location} ILIKE ${`%${filters.location}%`}`);
+      }
+      
+      if (filters.interests && filters.interests.length > 0) {
+        conditions.push(sql`${users.interests} && ${filters.interests}`);
+      }
+      
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions)) as any;
+      }
+    }
+    
+    return await query;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const result = await db.insert(users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const result = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async createConnection(connection: InsertConnection): Promise<Connection> {
+    const result = await db.insert(connections).values(connection).returning();
+    return result[0];
+  }
+
+  async getConnections(userId: string, status?: string): Promise<Connection[]> {
+    let query = db.select().from(connections).where(
+      or(
+        eq(connections.requesterId, userId),
+        eq(connections.receiverId, userId)
+      )
+    );
+    
+    if (status) {
+      query = query.where(
+        and(
+          or(
+            eq(connections.requesterId, userId),
+            eq(connections.receiverId, userId)
+          ),
+          eq(connections.status, status)
+        )
+      ) as any;
+    }
+    
+    return await query;
+  }
+
+  async updateConnectionStatus(id: string, status: string): Promise<Connection | undefined> {
+    const result = await db.update(connections)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(connections.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const result = await db.insert(messages).values(message).returning();
+    return result[0];
+  }
+
+  async getConversation(userId: string, otherUserId: string): Promise<Message[]> {
+    const result = await db.select().from(messages)
+      .where(
+        or(
+          and(
+            eq(messages.senderId, userId),
+            eq(messages.receiverId, otherUserId)
+          ),
+          and(
+            eq(messages.senderId, otherUserId),
+            eq(messages.receiverId, userId)
+          )
+        )
+      )
+      .orderBy(asc(messages.createdAt));
+    
+    return result;
+  }
+
+  async markAsRead(messageId: string): Promise<Message | undefined> {
+    const result = await db.update(messages)
+      .set({ read: true })
+      .where(eq(messages.id, messageId))
+      .returning();
+    return result[0];
+  }
+
+  async getUnreadCount(userId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.receiverId, userId),
+          eq(messages.read, false)
+        )
+      );
+    
+    return Number(result[0]?.count || 0);
+  }
+
+  async createReview(review: InsertReview): Promise<Review> {
+    const result = await db.insert(reviews).values(review).returning();
+    
+    const avgRating = await this.calculateAverageSafetyRating(review.reviewedId);
+    await this.updateUser(review.reviewedId, { safetyRating: avgRating });
+    
+    return result[0];
+  }
+
+  async getUserReviews(userId: string): Promise<Review[]> {
+    const result = await db.select().from(reviews)
+      .where(eq(reviews.reviewedId, userId))
+      .orderBy(desc(reviews.createdAt));
+    
+    return result;
+  }
+
+  async calculateAverageSafetyRating(userId: string): Promise<number> {
+    const result = await db.select({ avg: sql<number>`AVG(${reviews.safetyRating})` })
+      .from(reviews)
+      .where(eq(reviews.reviewedId, userId));
+    
+    return Number(result[0]?.avg || 5.0);
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DrizzleStorage();
