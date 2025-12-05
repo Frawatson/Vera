@@ -1,6 +1,5 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { USERS } from "@/lib/mock-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -11,12 +10,11 @@ import {
   Phone, 
   Video, 
   ShieldAlert, 
-  Check, 
   CheckCheck,
   AlertTriangle,
   Image as ImageIcon
 } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,53 +22,46 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
-
-// Mock Chat Data
-const CONVERSATIONS = [
-  {
-    id: 1,
-    userId: 1, // Sarah
-    lastMessage: "That sounds like a great hiking spot! 🏔️",
-    timestamp: "10:30 AM",
-    unread: 0,
-    online: true,
-  },
-  {
-    id: 2,
-    userId: 2, // James
-    lastMessage: "Are you going to the mixer on Friday?",
-    timestamp: "Yesterday",
-    unread: 2,
-    online: false,
-  },
-  {
-    id: 3,
-    userId: 3, // Elena
-    lastMessage: "I loved that book too!",
-    timestamp: "Mon",
-    unread: 0,
-    online: false,
-  }
-];
-
-const MOCK_MESSAGES = {
-  1: [
-    { id: 1, sender: "them", content: "Hi! I saw you're into architecture too?", time: "10:00 AM" },
-    { id: 2, sender: "me", content: "Yes! I actually work as an architect downtown.", time: "10:05 AM" },
-    { id: 3, sender: "them", content: "No way! I've been trying to find good spots to sketch in the city.", time: "10:15 AM" },
-    { id: 4, sender: "me", content: "You should check out the rooftop garden at the Salesforce Park. Great views.", time: "10:20 AM" },
-    { id: 5, sender: "them", content: "That sounds like a great hiking spot! 🏔️", time: "10:30 AM" },
-  ]
-};
+import { useConnections, useConversation, useSendMessage, useUsers } from "@/lib/api";
+import { getCurrentUserId } from "@/lib/current-user";
+import { format, isToday, isYesterday, parseISO } from "date-fns";
 
 export default function Chat() {
-  const [selectedChat, setSelectedChat] = useState(CONVERSATIONS[0]);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState("");
-  const [messages, setMessages] = useState(MOCK_MESSAGES[1]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
-
-  const activeUser = USERS.find(u => u.id === selectedChat.userId) || USERS[0];
+  
+  const currentUserId = getCurrentUserId();
+  
+  // Fetch connections (accepted only for chat)
+  const { data: connections = [] } = useConnections(currentUserId, "accepted");
+  const { data: allUsers = [] } = useUsers();
+  const sendMessage = useSendMessage();
+  
+  // Get list of connected user IDs
+  const connectedUserIds = useMemo(() => {
+    return connections.map(conn => 
+      conn.requesterId === currentUserId ? conn.receiverId : conn.requesterId
+    );
+  }, [connections, currentUserId]);
+  
+  // Filter users to only show connected ones
+  const connectedUsers = useMemo(() => {
+    return allUsers.filter(user => connectedUserIds.includes(user.id));
+  }, [allUsers, connectedUserIds]);
+  
+  // Auto-select first connected user
+  useEffect(() => {
+    if (!selectedUserId && connectedUsers.length > 0) {
+      setSelectedUserId(connectedUsers[0].id);
+    }
+  }, [connectedUsers, selectedUserId]);
+  
+  // Fetch messages for selected conversation
+  const { data: messages = [] } = useConversation(currentUserId, selectedUserId || undefined);
+  
+  const activeUser = allUsers.find(u => u.id === selectedUserId);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -79,7 +70,7 @@ export default function Chat() {
   }, [messages]);
 
   const handleSendMessage = () => {
-    if (!messageInput.trim()) return;
+    if (!messageInput.trim() || !selectedUserId) return;
 
     // Safety Check: prevent external links
     if (messageInput.includes("http") || messageInput.includes(".com") || messageInput.includes("www")) {
@@ -91,25 +82,25 @@ export default function Chat() {
       return;
     }
 
-    const newMessage = {
-      id: messages.length + 1,
-      sender: "me",
-      content: messageInput,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    setMessages([...messages, newMessage]);
-    setMessageInput("");
-
-    // Mock reply
-    setTimeout(() => {
-      setMessages(prev => [...prev, {
-        id: prev.length + 1,
-        sender: "them",
-        content: "I'd love to check that out sometime!",
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }]);
-    }, 2000);
+    sendMessage.mutate(
+      {
+        senderId: currentUserId,
+        receiverId: selectedUserId,
+        content: messageInput.trim(),
+      },
+      {
+        onSuccess: () => {
+          setMessageInput("");
+        },
+        onError: () => {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to send message. Please try again.",
+          });
+        },
+      }
+    );
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -134,44 +125,59 @@ export default function Chat() {
             
             <ScrollArea className="flex-1">
               <div className="flex flex-col">
-                {CONVERSATIONS.map((chat) => {
-                  const user = USERS.find(u => u.id === chat.userId);
-                  if (!user) return null;
-                  
-                  return (
-                    <button
-                      key={chat.id}
-                      onClick={() => setSelectedChat(chat)}
-                      className={`flex items-center gap-3 p-4 hover:bg-secondary/50 transition-colors text-left border-b border-border/50 ${
-                        selectedChat.id === chat.id ? "bg-secondary/80" : ""
-                      }`}
-                    >
-                      <div className="relative">
-                        <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
-                          <AvatarImage src={user.image} />
-                          <AvatarFallback>{user.name[0]}</AvatarFallback>
-                        </Avatar>
-                        {chat.online && (
-                          <div className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white" />
+                {connectedUsers.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    <p className="text-sm">No connections yet.</p>
+                    <p className="text-xs mt-2">Connect with members to start chatting!</p>
+                  </div>
+                ) : (
+                  connectedUsers.map((user) => {
+                    const userMessages = messages.filter(m => 
+                      (m.senderId === user.id && m.receiverId === currentUserId) ||
+                      (m.receiverId === user.id && m.senderId === currentUserId)
+                    );
+                    const lastMessage = userMessages[userMessages.length - 1];
+                    const unreadCount = userMessages.filter(m => 
+                      m.senderId === user.id && m.receiverId === currentUserId && !m.read
+                    ).length;
+                    
+                    return (
+                      <button
+                        key={user.id}
+                        onClick={() => setSelectedUserId(user.id)}
+                        className={`flex items-center gap-3 p-4 hover:bg-secondary/50 transition-colors text-left border-b border-border/50 ${
+                          selectedUserId === user.id ? "bg-secondary/80" : ""
+                        }`}
+                        data-testid={`button-chat-${user.id}`}
+                      >
+                        <div className="relative">
+                          <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
+                            <AvatarImage src={user.image} />
+                            <AvatarFallback>{user.name[0]}</AvatarFallback>
+                          </Avatar>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex justify-between items-baseline mb-1">
+                            <span className="font-bold text-sm text-primary truncate">{user.name}</span>
+                            {lastMessage && (
+                              <span className="text-[10px] text-muted-foreground">
+                                {format(new Date(lastMessage.createdAt), 'h:mm a')}
+                              </span>
+                            )}
+                          </div>
+                          <p className={`text-xs truncate ${unreadCount > 0 ? "font-bold text-foreground" : "text-muted-foreground"}`}>
+                            {lastMessage?.content || "Start a conversation..."}
+                          </p>
+                        </div>
+                        {unreadCount > 0 && (
+                          <div className="h-5 w-5 rounded-full bg-gold text-primary text-[10px] font-bold flex items-center justify-center">
+                            {unreadCount}
+                          </div>
                         )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex justify-between items-baseline mb-1">
-                          <span className="font-bold text-sm text-primary truncate">{user.name}</span>
-                          <span className="text-[10px] text-muted-foreground">{chat.timestamp}</span>
-                        </div>
-                        <p className={`text-xs truncate ${chat.unread > 0 ? "font-bold text-foreground" : "text-muted-foreground"}`}>
-                          {chat.lastMessage}
-                        </p>
-                      </div>
-                      {chat.unread > 0 && (
-                        <div className="h-5 w-5 rounded-full bg-gold text-primary text-[10px] font-bold flex items-center justify-center">
-                          {chat.unread}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })
+                )}
               </div>
             </ScrollArea>
           </div>
@@ -192,7 +198,7 @@ export default function Chat() {
                     {activeUser.verified && <div className="text-emerald-500"><CheckCheck className="h-3 w-3" /></div>}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    {selectedChat.online ? "Online Now" : "Offline"} • {activeUser.safetyRating} Safety Score
+                    {activeUser.safetyRating} Safety Score
                   </p>
                 </div>
               </div>
@@ -230,29 +236,43 @@ export default function Chat() {
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-secondary/5" ref={scrollRef}>
-              {messages.map((msg) => (
-                <div 
-                  key={msg.id} 
-                  className={`flex ${msg.sender === "me" ? "justify-end" : "justify-start"}`}
-                >
-                  <div 
-                    className={`
-                      max-w-[70%] px-4 py-3 rounded-2xl text-sm shadow-sm
-                      ${msg.sender === "me" 
-                        ? "bg-primary text-primary-foreground rounded-tr-none" 
-                        : "bg-white border border-border rounded-tl-none"
-                      }
-                    `}
-                  >
-                    <p>{msg.content}</p>
-                    <span className={`text-[10px] block mt-1 text-right ${
-                      msg.sender === "me" ? "text-primary-foreground/60" : "text-muted-foreground"
-                    }`}>
-                      {msg.time}
-                    </span>
-                  </div>
+              {!activeUser ? (
+                <div className="flex items-center justify-center h-full text-muted-foreground">
+                  <p>Select a conversation to start chatting</p>
                 </div>
-              ))}
+              ) : messages.length === 0 ? (
+                <div className="flex items-center justify-center h-full text-muted-foreground">
+                  <p>No messages yet. Start the conversation!</p>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const isMe = msg.senderId === currentUserId;
+                  return (
+                    <div 
+                      key={msg.id} 
+                      className={`flex ${isMe ? "justify-end" : "justify-start"}`}
+                    >
+                      <div 
+                        className={`
+                          max-w-[70%] px-4 py-3 rounded-2xl text-sm shadow-sm
+                          ${isMe
+                            ? "bg-primary text-primary-foreground rounded-tr-none" 
+                            : "bg-white border border-border rounded-tl-none"
+                          }
+                        `}
+                        data-testid={`message-${msg.id}`}
+                      >
+                        <p>{msg.content}</p>
+                        <span className={`text-[10px] block mt-1 text-right ${
+                          isMe ? "text-primary-foreground/60" : "text-muted-foreground"
+                        }`}>
+                          {format(new Date(msg.createdAt), 'h:mm a')}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
 
             {/* Input Area */}

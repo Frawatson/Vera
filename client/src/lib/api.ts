@@ -1,0 +1,151 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "./queryClient";
+import type { User, Connection, Message, Review, InsertConnection, InsertMessage, InsertReview } from "@shared/schema";
+
+// User API hooks
+export function useUsers(filters?: {
+  minAge?: number;
+  maxAge?: number;
+  location?: string;
+  interests?: string[];
+}) {
+  const params = new URLSearchParams();
+  if (filters?.minAge) params.append("minAge", filters.minAge.toString());
+  if (filters?.maxAge) params.append("maxAge", filters.maxAge.toString());
+  if (filters?.location) params.append("location", filters.location);
+  if (filters?.interests) {
+    filters.interests.forEach(interest => params.append("interests", interest));
+  }
+
+  const queryString = params.toString();
+  const url = `/api/users${queryString ? `?${queryString}` : ""}`;
+
+  return useQuery<User[]>({
+    queryKey: [url],
+  });
+}
+
+export function useUser(userId: string | undefined) {
+  return useQuery<User>({
+    queryKey: [`/api/users/${userId}`],
+    enabled: !!userId,
+  });
+}
+
+// Connection API hooks
+export function useConnections(userId: string | undefined, status?: string) {
+  const params = new URLSearchParams();
+  if (userId) params.append("userId", userId);
+  if (status) params.append("status", status);
+
+  const queryString = params.toString();
+  const url = `/api/connections?${queryString}`;
+
+  return useQuery<Connection[]>({
+    queryKey: [url],
+    enabled: !!userId,
+  });
+}
+
+export function useCreateConnection() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: InsertConnection) => {
+      const res = await apiRequest("POST", "/api/connections", data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/connections"] });
+    },
+  });
+}
+
+export function useUpdateConnection() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await apiRequest("PATCH", `/api/connections/${id}`, { status });
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/connections"] });
+    },
+  });
+}
+
+// Message API hooks
+export function useConversation(userId: string | undefined, otherUserId: string | undefined) {
+  const params = new URLSearchParams();
+  if (userId) params.append("userId", userId);
+  if (otherUserId) params.append("otherUserId", otherUserId);
+
+  const queryString = params.toString();
+  const url = `/api/messages?${queryString}`;
+
+  return useQuery<Message[]>({
+    queryKey: [url],
+    enabled: !!userId && !!otherUserId,
+  });
+}
+
+export function useSendMessage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: InsertMessage) => {
+      const res = await apiRequest("POST", "/api/messages", data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+    },
+  });
+}
+
+export function useMarkAsRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (messageId: string) => {
+      const res = await apiRequest("PATCH", `/api/messages/${messageId}/read`, {});
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+    },
+  });
+}
+
+export function useUnreadCount(userId: string | undefined) {
+  const url = `/api/messages/unread?userId=${userId}`;
+
+  return useQuery<{ count: number }>({
+    queryKey: [url],
+    enabled: !!userId,
+  });
+}
+
+// Review API hooks
+export function useReviews(userId: string | undefined) {
+  return useQuery<Review[]>({
+    queryKey: [`/api/reviews/${userId}`],
+    enabled: !!userId,
+  });
+}
+
+export function useCreateReview() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: InsertReview) => {
+      const res = await apiRequest("POST", "/api/reviews", data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+    },
+  });
+}

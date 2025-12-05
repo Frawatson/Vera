@@ -1,7 +1,6 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { ProfileCard } from "@/components/profile/ProfileCard";
-import { USERS } from "@/lib/mock-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, SlidersHorizontal, MessageSquarePlus, X } from "lucide-react";
@@ -18,11 +17,13 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { useUsers, useCreateConnection } from "@/lib/api";
+import { getCurrentUserId } from "@/lib/current-user";
 
 export default function Discover() {
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isMembershipOpen, setIsMembershipOpen] = useState(false);
-  const [selectedUser, setSelectedUser] = useState("Sarah");
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const { toast } = useToast();
 
   // Search & Filter State
@@ -33,36 +34,55 @@ export default function Discover() {
     minRating: 0,
   });
 
-  // Mock Data Expansion for Demo Density
-  const allUsers = useMemo(() => [
-    ...USERS,
-    ...USERS.map(u => ({...u, id: u.id + 100, name: u.name + " (2)"})),
-    ...USERS.map(u => ({...u, id: u.id + 200, name: u.name + " (3)"})),
-  ], []);
+  // Fetch users from API
+  const { data: users = [], isLoading } = useUsers();
+  const createConnection = useCreateConnection();
+  const currentUserId = getCurrentUserId();
 
-  // Filtering Logic
+  // Filter out current user and apply search/filters
   const filteredUsers = useMemo(() => {
-    return allUsers.filter(user => {
-      const matchesSearch = 
-        user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.interests?.some(i => i.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        user.bio.toLowerCase().includes(searchQuery.toLowerCase());
+    return users
+      .filter(user => user.id !== currentUserId)
+      .filter(user => {
+        const matchesSearch = 
+          user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          user.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          user.interests?.some(i => i.toLowerCase().includes(searchQuery.toLowerCase())) ||
+          user.bio.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const matchesPremier = filters.premierOnly ? user.isPremier : true;
-      const matchesVerified = filters.verifiedOnly ? user.verified : true;
-      const matchesRating = user.safetyRating >= filters.minRating;
+        const matchesPremier = filters.premierOnly ? user.isPremier : true;
+        const matchesVerified = filters.verifiedOnly ? user.verified : true;
+        const matchesRating = user.safetyRating >= filters.minRating;
 
-      return matchesSearch && matchesPremier && matchesVerified && matchesRating;
-    });
-  }, [searchQuery, filters, allUsers]);
+        return matchesSearch && matchesPremier && matchesVerified && matchesRating;
+      });
+  }, [searchQuery, filters, users, currentUserId]);
 
-  const handleConnect = (userId: number) => {
-    toast({
-      title: "Connection Request Sent",
-      description: "If they accept, you'll be able to chat safely.",
-      duration: 3000,
-    });
+  const handleConnect = (userId: string) => {
+    createConnection.mutate(
+      {
+        requesterId: currentUserId,
+        receiverId: userId,
+        status: "pending",
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Connection Request Sent",
+            description: "If they accept, you'll be able to chat safely.",
+            duration: 3000,
+          });
+        },
+        onError: () => {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to send connection request. Please try again.",
+            duration: 3000,
+          });
+        },
+      }
+    );
   };
 
   const activeFilterCount = 
@@ -143,9 +163,10 @@ export default function Discover() {
               <Button 
                 className="gap-2 bg-secondary text-primary hover:bg-primary hover:text-white"
                 onClick={() => {
-                  setSelectedUser("James");
+                  setSelectedUserId("user-sarah");
                   setIsReviewOpen(true);
                 }}
+                data-testid="button-demo-review"
               >
                 <MessageSquarePlus className="h-4 w-4" />
                 Demo Review
@@ -153,7 +174,11 @@ export default function Discover() {
             </div>
           </div>
 
-          {filteredUsers.length > 0 ? (
+          {isLoading ? (
+            <div className="text-center py-20">
+              <p className="text-xl text-muted-foreground">Loading profiles...</p>
+            </div>
+          ) : filteredUsers.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
               {filteredUsers.map((user) => (
                 <div key={user.id} className="h-full">
@@ -170,6 +195,7 @@ export default function Discover() {
                   setSearchQuery("");
                   setFilters({ premierOnly: false, verifiedOnly: false, minRating: 0 });
                 }}
+                data-testid="button-clear-filters"
               >
                 Clear all filters
               </Button>
@@ -193,7 +219,7 @@ export default function Discover() {
       <ReviewModal 
         isOpen={isReviewOpen} 
         onClose={() => setIsReviewOpen(false)} 
-        userName={selectedUser} 
+        userId={selectedUserId || ""}
       />
       
       <MembershipModal

@@ -7,33 +7,65 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useCreateReview, useUser } from "@/lib/api";
+import { getCurrentUserId } from "@/lib/current-user";
 
 interface ReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userName: string;
+  userId: string;
 }
 
-export function ReviewModal({ isOpen, onClose, userName }: ReviewModalProps) {
+export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
   const { toast } = useToast();
   const [step, setStep] = useState(1);
   const [safetyRating, setSafetyRating] = useState(5);
+  const [profileAccuracy, setProfileAccuracy] = useState("yes");
+  const [behaviorComments, setBehaviorComments] = useState("");
+  
+  const { data: reviewedUser } = useUser(userId);
+  const createReview = useCreateReview();
+  const currentUserId = getCurrentUserId();
 
   const handleSubmit = () => {
-    toast({
-      title: "Review Submitted",
-      description: "Thank you for helping keep our community safe.",
-      duration: 3000,
-    });
-    onClose();
-    setStep(1);
+    createReview.mutate(
+      {
+        reviewerId: currentUserId,
+        reviewedId: userId,
+        safetyRating,
+        profileAccuracy,
+        behaviorComments: behaviorComments || undefined,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Review Submitted",
+            description: "Thank you for helping keep our community safe.",
+            duration: 3000,
+          });
+          onClose();
+          setStep(1);
+          setSafetyRating(5);
+          setProfileAccuracy("yes");
+          setBehaviorComments("");
+        },
+        onError: () => {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to submit review. Please try again.",
+            duration: 3000,
+          });
+        },
+      }
+    );
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[500px] bg-white dark:bg-slate-900 border-2 border-gold/20 shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl">How was your date with {userName}?</DialogTitle>
+          <DialogTitle className="font-serif text-2xl">How was your date with {reviewedUser?.name || "them"}?</DialogTitle>
           <DialogDescription>
             Your feedback is confidential and helps keep Vera safe for everyone.
           </DialogDescription>
@@ -43,7 +75,7 @@ export function ReviewModal({ isOpen, onClose, userName }: ReviewModalProps) {
           <div className="space-y-6 py-4">
             <div className="space-y-4">
               <Label className="text-base font-semibold">Did they look like their profile?</Label>
-              <RadioGroup defaultValue="yes">
+              <RadioGroup value={profileAccuracy} onValueChange={setProfileAccuracy}>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="yes" id="r1" />
                   <Label htmlFor="r1">Yes, exactly</Label>
@@ -85,7 +117,12 @@ export function ReviewModal({ isOpen, onClose, userName }: ReviewModalProps) {
           <div className="space-y-6 py-4">
             <div className="space-y-2">
               <Label className="text-base font-semibold">Any comments on their behavior?</Label>
-              <Textarea placeholder="They were respectful, polite..." className="h-32" />
+              <Textarea 
+                placeholder="They were respectful, polite..." 
+                className="h-32"
+                value={behaviorComments}
+                onChange={(e) => setBehaviorComments(e.target.value)}
+              />
             </div>
             
             <div className="bg-secondary/50 p-4 rounded-lg text-sm text-muted-foreground flex gap-3">

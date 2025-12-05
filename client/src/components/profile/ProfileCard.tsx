@@ -4,22 +4,11 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ShieldCheck, Crown, Heart, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import type { User } from "@shared/schema";
 
 interface ProfileCardProps {
-  user: {
-    id: number;
-    name: string;
-    age: number;
-    location: string;
-    image: string;
-    bio: string;
-    safetyRating: number;
-    verified: boolean;
-    badges: string[];
-    interests?: string[];
-    isPremier?: boolean;
-  };
-  onConnect?: (userId: number) => void;
+  user: User;
+  onConnect?: (userId: string) => void;
 }
 
 export function ProfileCard({ user, onConnect }: ProfileCardProps) {
