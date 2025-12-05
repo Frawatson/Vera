@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Shield, Menu, X } from "lucide-react";
+import { Shield, Menu, X, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -39,6 +39,11 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
+            <Link href="/chat">
+              <Button variant="ghost" size="icon" className="text-foreground/80 hover:text-gold">
+                <MessageCircle className="h-5 w-5" />
+              </Button>
+            </Link>
             <Button 
               variant="default" 
               className="bg-primary text-primary-foreground hover:bg-primary/90 mr-4"
