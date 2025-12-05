@@ -186,53 +186,57 @@ export default function Chat() {
           <div className="hidden md:flex flex-1 flex-col bg-white dark:bg-slate-950 relative">
             
             {/* Chat Header */}
-            <div className="h-16 border-b border-border flex items-center justify-between px-6 bg-white/80 backdrop-blur-md z-10">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10 border border-border">
-                  <AvatarImage src={activeUser.image} />
-                  <AvatarFallback>{activeUser.name[0]}</AvatarFallback>
-                </Avatar>
-                <div>
-                  <h3 className="font-bold text-sm flex items-center gap-2">
-                    {activeUser.name}
-                    {activeUser.verified && <div className="text-emerald-500"><CheckCheck className="h-3 w-3" /></div>}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {activeUser.safetyRating} Safety Score
-                  </p>
+            {activeUser && (
+              <div className="h-16 border-b border-border flex items-center justify-between px-6 bg-white/80 backdrop-blur-md z-10">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-10 w-10 border border-border">
+                    <AvatarImage src={activeUser.image} />
+                    <AvatarFallback>{activeUser.name[0]}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      {activeUser.name}
+                      {activeUser.verified && <div className="text-emerald-500"><CheckCheck className="h-3 w-3" /></div>}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {activeUser.safetyRating} Safety Score
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                    <Phone className="h-5 w-5" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                    <Video className="h-5 w-5" />
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                        <MoreVertical className="h-5 w-5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem className="text-destructive gap-2">
+                        <ShieldAlert className="h-4 w-4" /> Report User
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="gap-2">
+                        <AlertTriangle className="h-4 w-4" /> Block User
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
-              
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                  <Phone className="h-5 w-5" />
-                </Button>
-                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                  <Video className="h-5 w-5" />
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                      <MoreVertical className="h-5 w-5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem className="text-destructive gap-2">
-                      <ShieldAlert className="h-4 w-4" /> Report User
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="gap-2">
-                      <AlertTriangle className="h-4 w-4" /> Block User
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
+            )}
 
             {/* Safety Banner */}
-            <div className="bg-gold/10 px-4 py-2 flex items-center justify-center gap-2 text-xs font-medium text-primary/80 border-b border-gold/20">
-              <ShieldAlert className="h-3 w-3" />
-              <span>Safety Tip: Never share financial information or address details until you've met in person.</span>
-            </div>
+            {activeUser && (
+              <div className="bg-gold/10 px-4 py-2 flex items-center justify-center gap-2 text-xs font-medium text-primary/80 border-b border-gold/20">
+                <ShieldAlert className="h-3 w-3" />
+                <span>Safety Tip: Never share financial information or address details until you've met in person.</span>
+              </div>
+            )}
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-secondary/5" ref={scrollRef}>
@@ -276,29 +280,33 @@ export default function Chat() {
             </div>
 
             {/* Input Area */}
-            <div className="p-4 bg-white border-t border-border">
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                  <ImageIcon className="h-5 w-5" />
-                </Button>
-                <div className="flex-1 relative">
-                  <Input 
-                    placeholder="Type a message..." 
-                    className="pr-10 py-6 bg-secondary/20 border-transparent focus:bg-white focus:border-primary/20 transition-all"
-                    value={messageInput}
-                    onChange={(e) => setMessageInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                  />
+            {activeUser && (
+              <div className="p-4 bg-white border-t border-border">
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                    <ImageIcon className="h-5 w-5" />
+                  </Button>
+                  <div className="flex-1 relative">
+                    <Input 
+                      placeholder="Type a message..." 
+                      className="pr-10 py-6 bg-secondary/20 border-transparent focus:bg-white focus:border-primary/20 transition-all"
+                      value={messageInput}
+                      onChange={(e) => setMessageInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      data-testid="input-message"
+                    />
+                  </div>
+                  <Button 
+                    size="icon" 
+                    className="h-12 w-12 rounded-full bg-gold text-primary hover:bg-gold/90 shrink-0"
+                    onClick={handleSendMessage}
+                    data-testid="button-send-message"
+                  >
+                    <Send className="h-5 w-5 ml-0.5" />
+                  </Button>
                 </div>
-                <Button 
-                  size="icon" 
-                  className="h-12 w-12 rounded-full bg-gold text-primary hover:bg-gold/90 shrink-0"
-                  onClick={handleSendMessage}
-                >
-                  <Send className="h-5 w-5 ml-0.5" />
-                </Button>
               </div>
-            </div>
+            )}
 
           </div>
         </div>
