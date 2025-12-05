@@ -4,15 +4,71 @@ import { ProfileCard } from "@/components/profile/ProfileCard";
 import { USERS } from "@/lib/mock-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, SlidersHorizontal, MessageSquarePlus } from "lucide-react";
+import { Search, SlidersHorizontal, MessageSquarePlus, X } from "lucide-react";
 import { ReviewModal } from "@/components/reviews/ReviewModal";
 import { MembershipModal } from "@/components/membership/MembershipModal";
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { useToast } from "@/hooks/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
 
 export default function Discover() {
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isMembershipOpen, setIsMembershipOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState("Sarah");
+  const { toast } = useToast();
+
+  // Search & Filter State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState({
+    premierOnly: false,
+    verifiedOnly: false,
+    minRating: 0,
+  });
+
+  // Mock Data Expansion for Demo Density
+  const allUsers = useMemo(() => [
+    ...USERS,
+    ...USERS.map(u => ({...u, id: u.id + 100, name: u.name + " (2)"})),
+    ...USERS.map(u => ({...u, id: u.id + 200, name: u.name + " (3)"})),
+  ], []);
+
+  // Filtering Logic
+  const filteredUsers = useMemo(() => {
+    return allUsers.filter(user => {
+      const matchesSearch = 
+        user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        user.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        user.interests?.some(i => i.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        user.bio.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchesPremier = filters.premierOnly ? user.isPremier : true;
+      const matchesVerified = filters.verifiedOnly ? user.verified : true;
+      const matchesRating = user.safetyRating >= filters.minRating;
+
+      return matchesSearch && matchesPremier && matchesVerified && matchesRating;
+    });
+  }, [searchQuery, filters, allUsers]);
+
+  const handleConnect = (userId: number) => {
+    toast({
+      title: "Connection Request Sent",
+      description: "If they accept, you'll be able to chat safely.",
+      duration: 3000,
+    });
+  };
+
+  const activeFilterCount = 
+    (filters.premierOnly ? 1 : 0) + 
+    (filters.verifiedOnly ? 1 : 0) + 
+    (filters.minRating > 0 ? 1 : 0);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -22,18 +78,68 @@ export default function Discover() {
           <div className="flex flex-col md:flex-row justify-between items-center mb-12 gap-6">
             <div>
               <h1 className="font-serif text-4xl font-bold text-primary mb-2">Discover</h1>
-              <p className="text-muted-foreground">Connect with verified members near you.</p>
+              <p className="text-muted-foreground">
+                Showing {filteredUsers.length} verified members near you.
+              </p>
             </div>
             
             <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
               <div className="relative flex-grow md:w-80">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search by interest or location..." className="pl-10 bg-white" />
+                <Input 
+                  placeholder="Search by interest, name, or city..." 
+                  className="pl-10 bg-white" 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button 
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
               </div>
-              <Button variant="outline" className="gap-2">
-                <SlidersHorizontal className="h-4 w-4" />
-                Filters
-              </Button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="gap-2 relative">
+                    <SlidersHorizontal className="h-4 w-4" />
+                    Filters
+                    {activeFilterCount > 0 && (
+                      <Badge variant="secondary" className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center rounded-full bg-primary text-gold text-[10px]">
+                        {activeFilterCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Filter Profiles</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuCheckboxItem
+                    checked={filters.premierOnly}
+                    onCheckedChange={(checked) => setFilters(prev => ({...prev, premierOnly: checked}))}
+                  >
+                    Premier Members Only
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={filters.verifiedOnly}
+                    onCheckedChange={(checked) => setFilters(prev => ({...prev, verifiedOnly: checked}))}
+                  >
+                    Verified Identity Only
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Safety Rating</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={filters.minRating === 4.9}
+                    onCheckedChange={(checked) => setFilters(prev => ({...prev, minRating: checked ? 4.9 : 0}))}
+                  >
+                    4.9+ Safety Score
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
               <Button 
                 className="gap-2 bg-secondary text-primary hover:bg-primary hover:text-white"
                 onClick={() => {
@@ -47,19 +153,28 @@ export default function Discover() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {USERS.map((user) => (
-              <div key={user.id} className="h-full">
-                 <ProfileCard user={user} />
-              </div>
-            ))}
-            {/* Duplicate for demo density */}
-            {USERS.map((user) => (
-              <div key={`dup-${user.id}`} className="h-full">
-                <ProfileCard user={{...user, id: user.id + 100}} />
-              </div>
-            ))}
-          </div>
+          {filteredUsers.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+              {filteredUsers.map((user) => (
+                <div key={user.id} className="h-full">
+                   <ProfileCard user={user} onConnect={handleConnect} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-20">
+              <p className="text-xl text-muted-foreground mb-4">No profiles match your search.</p>
+              <Button 
+                variant="link" 
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilters({ premierOnly: false, verifiedOnly: false, minRating: 0 });
+                }}
+              >
+                Clear all filters
+              </Button>
+            </div>
+          )}
           
           <div className="mt-16 text-center">
             <p className="text-muted-foreground mb-4">You've reached the end of your daily recommendations.</p>
