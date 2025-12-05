@@ -41,11 +41,19 @@ export function Navbar() {
             ))}
             <Button 
               variant="default" 
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 mr-4"
               onClick={() => setShowMembership(true)}
             >
               Join Premier
             </Button>
+            <Link href="/verify">
+              <Button 
+                variant="outline" 
+                className="border-primary text-primary hover:bg-primary hover:text-white"
+              >
+                Get Verified
+              </Button>
+            </Link>
           </div>
 
           {/* Mobile Nav */}
