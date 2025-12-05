@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
-import { Star, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface ReviewModalProps {
@@ -31,7 +31,7 @@ export function ReviewModal({ isOpen, onClose, userName }: ReviewModalProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] bg-white dark:bg-slate-900 border-2 border-gold/20 shadow-2xl">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">How was your date with {userName}?</DialogTitle>
           <DialogDescription>
@@ -77,7 +77,7 @@ export function ReviewModal({ isOpen, onClose, userName }: ReviewModalProps) {
               </p>
             </div>
 
-            <Button onClick={() => setStep(2)} className="w-full bg-primary text-white">Next</Button>
+            <Button onClick={() => setStep(2)} className="w-full bg-primary text-white hover:bg-primary/90">Next</Button>
           </div>
         )}
 
