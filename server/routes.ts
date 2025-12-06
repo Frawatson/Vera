@@ -11,6 +11,21 @@ import { getVapidPublicKey, sendNewMessageNotification, sendConnectionRequestNot
 import { extractIdInfo, compareFaces, compareNames } from "./geminiVerification";
 
 const objectStorageService = new ObjectStorageService();
+
+// Helper to detect mime type from file path
+function getMimeTypeFromPath(filePath: string): string {
+  const ext = filePath.toLowerCase().split('.').pop() || '';
+  const mimeTypes: Record<string, string> = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
+    'heic': 'image/heic',
+    'heif': 'image/heif',
+  };
+  return mimeTypes[ext] || 'image/jpeg';
+}
 const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }
@@ -761,10 +776,15 @@ export async function registerRoutes(
       console.log(`[Verification] Images retrieved successfully. ID size: ${idImageBuffer.length}, Selfie size: ${selfieBuffer.length}`);
       const idBase64 = idImageBuffer.toString("base64");
       const selfieBase64 = selfieBuffer.toString("base64");
+      
+      // Detect mime types from file paths
+      const idMimeType = getMimeTypeFromPath(idFrontUrl);
+      const selfieMimeType = getMimeTypeFromPath(selfieUrl);
+      console.log(`[Verification] Detected mime types: ID=${idMimeType}, Selfie=${selfieMimeType}`);
 
       // Step 1: Extract info from ID and validate it's a real ID document
       console.log(`[Verification] Step 1: Calling Gemini to extract ID info...`);
-      const idResult = await extractIdInfo(idBase64, "image/jpeg");
+      const idResult = await extractIdInfo(idBase64, idMimeType);
       console.log(`[Verification] ID extraction result:`, JSON.stringify(idResult, null, 2));
       
       // Check if the uploaded image is actually a valid ID
@@ -786,7 +806,7 @@ export async function registerRoutes(
 
       // Step 3: Compare faces
       console.log(`[Verification] Step 3: Calling Gemini to compare faces...`);
-      const faceResult = await compareFaces(idBase64, "image/jpeg", selfieBase64, "image/jpeg");
+      const faceResult = await compareFaces(idBase64, idMimeType, selfieBase64, selfieMimeType);
       console.log(`[Verification] Face comparison result:`, JSON.stringify(faceResult, null, 2));
 
       const idVerificationPassed = idResult.success && idResult.isValidId && nameComparison.match;
