@@ -51,11 +51,15 @@ export default function Discover() {
     return connection.status as "pending" | "accepted" | "rejected";
   };
 
-  // Filter out current user and apply search/filters
+  // Filter out current user, connected users, and apply search/filters
   const filteredUsers = useMemo(() => {
     return users
       .filter(user => user.id !== currentUserId)
       .filter(user => {
+        // Hide users who are already connected
+        const connectionStatus = getConnectionStatus(user.id);
+        if (connectionStatus === "accepted") return false;
+        
         const query = searchQuery.toLowerCase();
         const matchesSearch = !searchQuery || 
           (user.name?.toLowerCase().includes(query)) ||
@@ -69,7 +73,7 @@ export default function Discover() {
 
         return matchesSearch && matchesPremier && matchesVerified && matchesRating;
       });
-  }, [searchQuery, filters, users, currentUserId]);
+  }, [searchQuery, filters, users, currentUserId, connections]);
 
   const handleConnect = (userId: string) => {
     if (!currentUserId) return;

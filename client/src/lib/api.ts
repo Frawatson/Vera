@@ -85,7 +85,12 @@ export function useConversation(userId: string | undefined, otherUserId: string 
   const url = `/api/messages?${queryString}`;
 
   return useQuery<Message[]>({
-    queryKey: [url],
+    queryKey: ["messages", userId, otherUserId],
+    queryFn: async () => {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch messages");
+      return res.json();
+    },
     enabled: !!userId && !!otherUserId,
   });
 }
@@ -98,8 +103,10 @@ export function useSendMessage() {
       const res = await apiRequest("POST", "/api/messages", data);
       return await res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+    onSuccess: (_, variables) => {
+      // Invalidate conversations for both sender and receiver
+      queryClient.invalidateQueries({ queryKey: ["messages", variables.senderId, variables.receiverId] });
+      queryClient.invalidateQueries({ queryKey: ["messages", variables.receiverId, variables.senderId] });
     },
   });
 }
