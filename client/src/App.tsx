@@ -10,6 +10,7 @@ import Safety from "@/pages/safety";
 import Verify from "@/pages/verify";
 import Chat from "@/pages/chat";
 import Onboarding from "@/pages/onboarding";
+import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 function isProfileComplete(user: any): boolean {
@@ -54,6 +55,7 @@ function Router() {
       <Route path="/safety" component={Safety} />
       <Route path="/verify" component={Verify} />
       <Route path="/chat" component={Chat} />
+      <Route path="/settings" component={Settings} />
       <Route path="/onboarding" component={Onboarding} />
       <Route component={NotFound} />
     </Switch>

@@ -12,6 +12,31 @@ export async function registerRoutes(
   
   await setupAuth(app);
 
+  app.post("/api/logout", (req: any, res) => {
+    if (typeof req.logout === 'function') {
+      req.logout((err: any) => {
+        if (err) {
+          console.error("Logout error:", err);
+        }
+        req.session?.destroy((sessionErr: any) => {
+          if (sessionErr) {
+            console.error("Session destroy error:", sessionErr);
+          }
+          res.clearCookie("connect.sid");
+          res.json({ success: true });
+        });
+      });
+    } else {
+      req.session?.destroy((sessionErr: any) => {
+        if (sessionErr) {
+          console.error("Session destroy error:", sessionErr);
+        }
+        res.clearCookie("connect.sid");
+        res.json({ success: true });
+      });
+    }
+  });
+
   app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

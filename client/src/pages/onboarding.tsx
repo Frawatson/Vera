@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Shield, User, MapPin, Heart, Camera, ArrowRight, ArrowLeft, Check, X } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Shield, User, MapPin, Heart, Camera, ArrowRight, ArrowLeft, Check, X, AlertCircle, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -18,10 +20,10 @@ const INTEREST_OPTIONS = [
 ];
 
 const STEPS = [
-  { id: 1, title: "Basic Info", icon: User },
-  { id: 2, title: "About You", icon: Heart },
-  { id: 3, title: "Interests", icon: MapPin },
-  { id: 4, title: "Photo", icon: Camera },
+  { id: 1, title: "Basic Info", icon: User, description: "Name & age" },
+  { id: 2, title: "About You", icon: Heart, description: "Location & bio" },
+  { id: 3, title: "Interests", icon: Sparkles, description: "What you love" },
+  { id: 4, title: "Photo", icon: Camera, description: "Your best pic" },
 ];
 
 export default function Onboarding() {
@@ -31,6 +33,7 @@ export default function Onboarding() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [initialized, setInitialized] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   
   const [formData, setFormData] = useState({
     name: "",
@@ -60,6 +63,9 @@ export default function Onboarding() {
 
   const updateField = (field: string, value: string | string[]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: "" }));
+    }
   };
 
   const toggleInterest = (interest: string) => {
@@ -69,12 +75,52 @@ export default function Onboarding() {
         ? prev.interests.filter(i => i !== interest)
         : [...prev.interests, interest]
     }));
+    if (errors.interests) {
+      setErrors(prev => ({ ...prev, interests: "" }));
+    }
+  };
+
+  const validateStep = (step: number): boolean => {
+    const newErrors: Record<string, string> = {};
+    
+    switch (step) {
+      case 1:
+        if (!formData.name.trim()) {
+          newErrors.name = "Please enter your name";
+        }
+        if (!formData.age) {
+          newErrors.age = "Please enter your age";
+        } else if (parseInt(formData.age) < 18) {
+          newErrors.age = "You must be 18 or older";
+        } else if (parseInt(formData.age) > 120) {
+          newErrors.age = "Please enter a valid age";
+        }
+        break;
+      case 2:
+        if (!formData.location.trim()) {
+          newErrors.location = "Please enter your location";
+        }
+        if (!formData.bio.trim()) {
+          newErrors.bio = "Please write something about yourself";
+        } else if (formData.bio.trim().length < 20) {
+          newErrors.bio = `${20 - formData.bio.trim().length} more characters needed`;
+        }
+        break;
+      case 3:
+        if (formData.interests.length < 3) {
+          newErrors.interests = `Select ${3 - formData.interests.length} more interest${3 - formData.interests.length > 1 ? 's' : ''}`;
+        }
+        break;
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
   const canProceed = () => {
     switch (currentStep) {
       case 1:
-        return formData.name.trim() && formData.age && parseInt(formData.age) >= 18;
+        return formData.name.trim() && formData.age && parseInt(formData.age) >= 18 && parseInt(formData.age) <= 120;
       case 2:
         return formData.location.trim() && formData.bio.trim().length >= 20;
       case 3:
@@ -83,6 +129,12 @@ export default function Onboarding() {
         return true;
       default:
         return false;
+    }
+  };
+
+  const handleNext = () => {
+    if (validateStep(currentStep)) {
+      setCurrentStep(prev => prev + 1);
     }
   };
 
@@ -103,8 +155,8 @@ export default function Onboarding() {
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       
       toast({
-        title: "Profile Created!",
-        description: "Welcome to Vera. Start discovering verified singles.",
+        title: "Welcome to Vera!",
+        description: "Your profile is ready. Start discovering verified singles.",
       });
       
       setLocation("/discover");
@@ -119,31 +171,58 @@ export default function Onboarding() {
     }
   };
 
+  const progressPercentage = ((currentStep - 1) / (STEPS.length - 1)) * 100;
+
   const renderStep = () => {
     switch (currentStep) {
       case 1:
         return (
-          <div className="space-y-6">
+          <motion.div
+            key="step1"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
             <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gold/20 mb-4">
+                <User className="h-8 w-8 text-gold" />
+              </div>
               <h2 className="font-serif text-2xl font-bold text-primary mb-2">Let's get to know you</h2>
               <p className="text-muted-foreground">Tell us your name and age to get started</p>
             </div>
             
             <div className="space-y-4">
               <div>
-                <Label htmlFor="name">Display Name</Label>
+                <Label htmlFor="name" className="flex items-center justify-between">
+                  <span>Display Name</span>
+                  {errors.name && (
+                    <span className="text-destructive text-xs flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.name}
+                    </span>
+                  )}
+                </Label>
                 <Input
                   id="name"
                   placeholder="How would you like to be called?"
                   value={formData.name}
                   onChange={(e) => updateField("name", e.target.value)}
-                  className="mt-1"
+                  className={`mt-1 ${errors.name ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   data-testid="input-name"
                 />
               </div>
               
               <div>
-                <Label htmlFor="age">Age</Label>
+                <Label htmlFor="age" className="flex items-center justify-between">
+                  <span>Age</span>
+                  {errors.age && (
+                    <span className="text-destructive text-xs flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.age}
+                    </span>
+                  )}
+                </Label>
                 <Input
                   id="age"
                   type="number"
@@ -152,58 +231,104 @@ export default function Onboarding() {
                   max={120}
                   value={formData.age}
                   onChange={(e) => updateField("age", e.target.value)}
-                  className="mt-1"
+                  className={`mt-1 ${errors.age ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   data-testid="input-age"
                 />
                 <p className="text-xs text-muted-foreground mt-1">You must be 18 or older to use Vera</p>
               </div>
             </div>
-          </div>
+          </motion.div>
         );
         
       case 2:
         return (
-          <div className="space-y-6">
+          <motion.div
+            key="step2"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
             <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gold/20 mb-4">
+                <Heart className="h-8 w-8 text-gold" />
+              </div>
               <h2 className="font-serif text-2xl font-bold text-primary mb-2">Tell us about yourself</h2>
               <p className="text-muted-foreground">Share where you're located and what makes you unique</p>
             </div>
             
             <div className="space-y-4">
               <div>
-                <Label htmlFor="location">Location</Label>
+                <Label htmlFor="location" className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    Location
+                  </span>
+                  {errors.location && (
+                    <span className="text-destructive text-xs flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.location}
+                    </span>
+                  )}
+                </Label>
                 <Input
                   id="location"
                   placeholder="City, State"
                   value={formData.location}
                   onChange={(e) => updateField("location", e.target.value)}
-                  className="mt-1"
+                  className={`mt-1 ${errors.location ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   data-testid="input-location"
                 />
               </div>
               
               <div>
-                <Label htmlFor="bio">Bio</Label>
+                <Label htmlFor="bio" className="flex items-center justify-between">
+                  <span>Bio</span>
+                  {errors.bio && (
+                    <span className="text-destructive text-xs flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.bio}
+                    </span>
+                  )}
+                </Label>
                 <Textarea
                   id="bio"
                   placeholder="Share a bit about yourself, what you're looking for, and what makes you unique..."
                   value={formData.bio}
                   onChange={(e) => updateField("bio", e.target.value)}
-                  className="mt-1 min-h-[120px]"
+                  className={`mt-1 min-h-[120px] ${errors.bio ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   data-testid="input-bio"
                 />
-                <p className="text-xs text-muted-foreground mt-1">
-                  {formData.bio.length}/20 characters minimum
-                </p>
+                <div className="flex justify-between items-center mt-1">
+                  <p className={`text-xs ${formData.bio.length >= 20 ? "text-green-600" : "text-muted-foreground"}`}>
+                    {formData.bio.length >= 20 ? (
+                      <span className="flex items-center gap-1">
+                        <Check className="h-3 w-3" />
+                        Minimum reached
+                      </span>
+                    ) : (
+                      `${formData.bio.length}/20 characters minimum`
+                    )}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         );
         
       case 3:
         return (
-          <div className="space-y-6">
+          <motion.div
+            key="step3"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
             <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gold/20 mb-4">
+                <Sparkles className="h-8 w-8 text-gold" />
+              </div>
               <h2 className="font-serif text-2xl font-bold text-primary mb-2">What are your interests?</h2>
               <p className="text-muted-foreground">Select at least 3 interests to help us find your matches</p>
             </div>
@@ -227,16 +352,32 @@ export default function Onboarding() {
               ))}
             </div>
             
-            <p className="text-center text-sm text-muted-foreground">
-              {formData.interests.length} of 3 minimum selected
+            <p className={`text-center text-sm ${formData.interests.length >= 3 ? "text-green-600" : errors.interests ? "text-destructive" : "text-muted-foreground"}`}>
+              {formData.interests.length >= 3 ? (
+                <span className="flex items-center justify-center gap-1">
+                  <Check className="h-4 w-4" />
+                  Great choices! {formData.interests.length} interests selected
+                </span>
+              ) : (
+                `${formData.interests.length} of 3 minimum selected`
+              )}
             </p>
-          </div>
+          </motion.div>
         );
         
       case 4:
         return (
-          <div className="space-y-6">
+          <motion.div
+            key="step4"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
             <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gold/20 mb-4">
+                <Camera className="h-8 w-8 text-gold" />
+              </div>
               <h2 className="font-serif text-2xl font-bold text-primary mb-2">Add a profile photo</h2>
               <p className="text-muted-foreground">A photo helps others recognize you</p>
             </div>
@@ -244,20 +385,28 @@ export default function Onboarding() {
             <div className="flex flex-col items-center gap-6">
               <div className="relative">
                 {formData.image ? (
-                  <div className="relative">
+                  <motion.div 
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="relative"
+                  >
                     <img 
                       src={formData.image} 
                       alt="Profile preview" 
-                      className="w-40 h-40 rounded-full object-cover border-4 border-gold"
+                      className="w-40 h-40 rounded-full object-cover border-4 border-gold shadow-lg"
                     />
                     <button
                       onClick={() => updateField("image", "")}
-                      className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1"
+                      className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1.5 shadow-md hover:bg-destructive/90 transition-colors"
                       data-testid="button-remove-photo"
                     >
                       <X className="h-4 w-4" />
                     </button>
-                  </div>
+                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-green-600 text-white text-xs px-3 py-1 rounded-full flex items-center gap-1">
+                      <Check className="h-3 w-3" />
+                      Looking great!
+                    </div>
+                  </motion.div>
                 ) : (
                   <div className="w-40 h-40 rounded-full bg-muted flex items-center justify-center border-4 border-dashed border-muted-foreground/30">
                     <Camera className="h-12 w-12 text-muted-foreground" />
@@ -280,7 +429,7 @@ export default function Onboarding() {
                 </p>
               </div>
             </div>
-          </div>
+          </motion.div>
         );
         
       default:
@@ -301,25 +450,39 @@ export default function Onboarding() {
 
       <main className="flex-grow flex items-center justify-center px-4 py-8">
         <div className="w-full max-w-lg">
+          <div className="mb-8">
+            <div className="flex justify-between text-sm mb-2">
+              <span className="text-muted-foreground">Step {currentStep} of {STEPS.length}</span>
+              <span className="font-medium text-primary">{Math.round(progressPercentage)}% complete</span>
+            </div>
+            <Progress value={progressPercentage} className="h-2" />
+          </div>
+          
           <div className="flex justify-center mb-8">
             {STEPS.map((step, index) => (
               <div key={step.id} className="flex items-center">
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                    currentStep >= step.id
-                      ? "bg-gold text-primary"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {currentStep > step.id ? (
-                    <Check className="h-5 w-5" />
-                  ) : (
-                    <step.icon className="h-5 w-5" />
-                  )}
+                <div className="flex flex-col items-center">
+                  <motion.div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                      currentStep >= step.id
+                        ? "bg-gold text-primary"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                    whileHover={{ scale: 1.05 }}
+                  >
+                    {currentStep > step.id ? (
+                      <Check className="h-5 w-5" />
+                    ) : (
+                      <step.icon className="h-5 w-5" />
+                    )}
+                  </motion.div>
+                  <span className={`text-xs mt-1 hidden sm:block ${currentStep >= step.id ? "text-primary font-medium" : "text-muted-foreground"}`}>
+                    {step.title}
+                  </span>
                 </div>
                 {index < STEPS.length - 1 && (
                   <div
-                    className={`w-12 h-1 mx-1 transition-all ${
+                    className={`w-8 sm:w-12 h-1 mx-1 transition-all ${
                       currentStep > step.id ? "bg-gold" : "bg-muted"
                     }`}
                   />
@@ -328,8 +491,10 @@ export default function Onboarding() {
             ))}
           </div>
 
-          <div className="bg-white rounded-2xl shadow-xl p-8 border border-border">
-            {renderStep()}
+          <div className="bg-white rounded-2xl shadow-xl p-6 sm:p-8 border border-border">
+            <AnimatePresence mode="wait">
+              {renderStep()}
+            </AnimatePresence>
 
             <div className="flex justify-between mt-8 pt-6 border-t">
               <Button
@@ -344,7 +509,7 @@ export default function Onboarding() {
 
               {currentStep < 4 ? (
                 <Button
-                  onClick={() => setCurrentStep(prev => prev + 1)}
+                  onClick={handleNext}
                   disabled={!canProceed()}
                   className="bg-gold text-primary hover:bg-gold/90"
                   data-testid="button-next"
@@ -359,8 +524,23 @@ export default function Onboarding() {
                   className="bg-primary text-white hover:bg-primary/90"
                   data-testid="button-complete"
                 >
-                  {isSubmitting ? "Creating Profile..." : "Complete Profile"}
-                  <Check className="h-4 w-4 ml-2" />
+                  {isSubmitting ? (
+                    <>
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        className="mr-2"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                      </motion.div>
+                      Creating Profile...
+                    </>
+                  ) : (
+                    <>
+                      Complete Profile
+                      <Check className="h-4 w-4 ml-2" />
+                    </>
+                  )}
                 </Button>
               )}
             </div>
