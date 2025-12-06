@@ -5,11 +5,31 @@ import { useDiscoveryUsers, useCreateConnection, useConnections } from "@/lib/ap
 import { useAuth } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Users, SlidersHorizontal } from "lucide-react";
+import { Search, Users, SlidersHorizontal, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function Discover() {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [ageRange, setAgeRange] = useState<[number, number]>([18, 65]);
+  const [genderFilter, setGenderFilter] = useState<string>("all");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   
   const { data: users = [], isLoading } = useDiscoveryUsers();
   
@@ -34,15 +54,39 @@ export default function Discover() {
 
   const filteredUsers = users.filter(u => {
     if (u.id === user?.id) return false;
+    
+    // Search query filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       const matchesName = u.name?.toLowerCase().includes(query);
       const matchesLocation = u.location?.toLowerCase().includes(query);
       const matchesInterests = u.interests?.some(i => i.toLowerCase().includes(query));
-      return matchesName || matchesLocation || matchesInterests;
+      if (!(matchesName || matchesLocation || matchesInterests)) return false;
     }
+    
+    // Age filter
+    if (u.age) {
+      if (u.age < ageRange[0] || u.age > ageRange[1]) return false;
+    }
+    
+    // Gender filter
+    if (genderFilter !== "all" && u.gender) {
+      if (u.gender !== genderFilter) return false;
+    }
+    
+    // Verified only filter
+    if (verifiedOnly && !u.verified) return false;
+    
     return true;
   });
+  
+  const hasActiveFilters = ageRange[0] !== 18 || ageRange[1] !== 65 || genderFilter !== "all" || verifiedOnly;
+  
+  const resetFilters = () => {
+    setAgeRange([18, 65]);
+    setGenderFilter("all");
+    setVerifiedOnly(false);
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -70,9 +114,17 @@ export default function Discover() {
               data-testid="input-search"
             />
           </div>
-          <Button variant="outline" className="flex items-center gap-2" data-testid="button-filters">
+          <Button 
+            variant="outline" 
+            className={`flex items-center gap-2 ${hasActiveFilters ? 'border-gold text-gold' : ''}`}
+            onClick={() => setShowFilters(true)}
+            data-testid="button-filters"
+          >
             <SlidersHorizontal className="h-4 w-4" />
             Filters
+            {hasActiveFilters && (
+              <span className="h-2 w-2 rounded-full bg-gold" />
+            )}
           </Button>
         </div>
 
@@ -101,6 +153,81 @@ export default function Discover() {
           </div>
         )}
       </main>
+      
+      {/* Filters Dialog */}
+      <Dialog open={showFilters} onOpenChange={setShowFilters}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif">Filter Profiles</DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4">
+            {/* Age Range */}
+            <div className="space-y-3">
+              <Label>Age Range: {ageRange[0]} - {ageRange[1]}</Label>
+              <div className="flex gap-4 items-center">
+                <span className="text-sm text-muted-foreground w-8">18</span>
+                <Slider
+                  value={ageRange}
+                  onValueChange={(value) => setAgeRange(value as [number, number])}
+                  min={18}
+                  max={65}
+                  step={1}
+                  className="flex-1"
+                  data-testid="slider-age-range"
+                />
+                <span className="text-sm text-muted-foreground w-8">65+</span>
+              </div>
+            </div>
+            
+            {/* Gender Filter */}
+            <div className="space-y-3">
+              <Label>Show me</Label>
+              <Select value={genderFilter} onValueChange={setGenderFilter}>
+                <SelectTrigger data-testid="select-gender">
+                  <SelectValue placeholder="Everyone" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Everyone</SelectItem>
+                  <SelectItem value="female">Women</SelectItem>
+                  <SelectItem value="male">Men</SelectItem>
+                  <SelectItem value="non-binary">Non-binary</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {/* Verified Only */}
+            <div className="flex items-center justify-between">
+              <Label htmlFor="verified-only">Verified profiles only</Label>
+              <button
+                id="verified-only"
+                role="switch"
+                aria-checked={verifiedOnly}
+                onClick={() => setVerifiedOnly(!verifiedOnly)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  verifiedOnly ? 'bg-gold' : 'bg-muted'
+                }`}
+                data-testid="switch-verified-only"
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    verifiedOnly ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+          
+          <DialogFooter className="flex gap-2 sm:gap-0">
+            <Button variant="outline" onClick={resetFilters} data-testid="button-reset-filters">
+              Reset
+            </Button>
+            <Button onClick={() => setShowFilters(false)} className="bg-gold text-primary hover:bg-gold/90" data-testid="button-apply-filters">
+              Apply Filters
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
