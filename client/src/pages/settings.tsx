@@ -80,6 +80,7 @@ export default function SettingsPage() {
 
   const [pushSupported, setPushSupported] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
+  const [pushBlocked, setPushBlocked] = useState(false);
 
   const formInitializedRef = useRef(false);
 
@@ -88,6 +89,10 @@ export default function SettingsPage() {
     const checkPush = async () => {
       if (isPushSupported()) {
         setPushSupported(true);
+        // Check if permission is blocked
+        if ('Notification' in window && Notification.permission === 'denied') {
+          setPushBlocked(true);
+        }
         const isSubscribed = await checkPushSubscription();
         setPreferences(prev => ({ ...prev, pushNotifications: isSubscribed }));
       }
@@ -631,15 +636,17 @@ export default function SettingsPage() {
                   <div>
                     <Label>Push Notifications</Label>
                     <p className="text-sm text-muted-foreground">
-                      {pushSupported 
-                        ? "Get instant alerts for new matches and messages"
-                        : "Push notifications are not supported in this browser"}
+                      {!pushSupported 
+                        ? "Push notifications are not supported in this browser"
+                        : pushBlocked
+                        ? "Notifications are blocked. Please enable them in your browser settings (click the lock icon in the address bar)."
+                        : "Get instant alerts for new matches and messages"}
                     </p>
                   </div>
                   <Switch
                     checked={preferences.pushNotifications}
                     onCheckedChange={handlePushToggle}
-                    disabled={!pushSupported || pushLoading}
+                    disabled={!pushSupported || pushLoading || pushBlocked}
                     data-testid="switch-push-notifications"
                   />
                 </div>
