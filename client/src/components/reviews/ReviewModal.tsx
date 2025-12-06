@@ -7,7 +7,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Star, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateReview, useUser } from "@/lib/api";
-import { getCurrentUserId } from "@/lib/current-user";
+import { useAuth } from "@/hooks/useAuth";
 
 interface ReviewModalProps {
   isOpen: boolean;
@@ -59,12 +59,14 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
   
   const { data: reviewedUser } = useUser(userId);
   const createReview = useCreateReview(userId);
-  const currentUserId = getCurrentUserId();
+  const { user } = useAuth();
 
   const handleSubmit = () => {
+    if (!user?.id) return;
+    
     createReview.mutate(
       {
-        reviewerId: currentUserId,
+        reviewerId: user.id,
         reviewedId: userId,
         safetyRating,
         profileAccuracy,
