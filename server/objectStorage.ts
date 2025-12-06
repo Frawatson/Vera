@@ -48,8 +48,10 @@ export class ObjectStorageService {
         throw new ObjectNotFoundError();
       }
       
+      const contentType = this.getContentTypeFromName(objectName);
+      
       res.set({
-        "Content-Type": "application/octet-stream",
+        "Content-Type": contentType,
         "Cache-Control": "public, max-age=3600",
       });
       
@@ -60,6 +62,18 @@ export class ObjectStorageService {
         res.status(500).json({ error: "Error downloading file" });
       }
     }
+  }
+
+  private getContentTypeFromName(name: string): string {
+    const ext = name.split(".").pop()?.toLowerCase();
+    const types: Record<string, string> = {
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      gif: "image/gif",
+      webp: "image/webp",
+    };
+    return types[ext || ""] || "application/octet-stream";
   }
 
   async objectExists(objectName: string): Promise<boolean> {

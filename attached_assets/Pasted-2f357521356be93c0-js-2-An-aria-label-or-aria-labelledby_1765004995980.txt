@@ -1,0 +1,101 @@
+2f357521356be93c0.js:2 An aria-label or aria-labelledby prop is required for accessibility.
+(anonymous) @ f357521356be93c0.js:2
+a @ 2cde9d6ee1cd03eb.js:2
+X @ 2cde9d6ee1cd03eb.js:2
+am @ ed1e693c96a75807.js:2
+um @ ed1e693c96a75807.js:2
+o @ ed1e693c96a75807.js:2
+iV @ ed1e693c96a75807.js:2
+iU @ ed1e693c96a75807.js:2
+iT @ ed1e693c96a75807.js:2
+r6 @ ed1e693c96a75807.js:2
+(anonymous) @ ed1e693c96a75807.js:2Understand this warning
+ Failed to execute 'postMessage' on 'DOMWindow': The target origin provided ('https://www.google.com') does not match the recipient window's origin ('https://replit.com').
+Eu @ www.googletagmanager…=AW-11411994397:454Understand this warning
+ Failed to execute 'postMessage' on 'DOMWindow': The target origin provided ('https://www.youtube.com') does not match the recipient window's origin ('https://replit.com').
+Eu @ www.googletagmanager…=AW-11411994397:454Understand this warning
+ Failed to execute 'postMessage' on 'DOMWindow': The target origin provided ('https://m.youtube.com') does not match the recipient window's origin ('https://replit.com').
+Eu @ www.googletagmanager…=AW-11411994397:454Understand this warning
+41aae84387ee35c4.js:2 WebSocket connection to 'wss://eval.kirk.platform.replit.com/wsv2/v2.public.Q2dZSW9LUE95UVlTQmdpL3Y4N0pCaUlFYTJseWF6QUFPdEVCQ2lSak1UUXpOR1ppTXkwNE1EQXpMVFEwWm1NdE9UYzNNUzA1WlRFME5tUTJaR1E1TkRBU0EyNXBlQm9XY21Wd2JHbDBMWEpsY0d3dFptbHNaWE10YTJseWF5SU5VMlZqZFhKbExVaGxZWEowY3lvUFpuSmhibU5wYzNkaGRITnZibTV1UWs0S0YzSmxjR3hwZEMxeVpYQnNMV0pzYjJOcmN5MXJhWEpyRWhWeVpYQnNhWFF0Y21Wd2JDMXRaWFJoTFd0cGNtc2FISEpsY0d4cGRDMXRZWEpuWVhKcGJtVXRZbXh2WTJ0ekxXdHBjbXRLQndqeDliNFZFQUZRQUZvUGFXNTBaVzUwWDNCbGNuTnZibUZzZUFCU0pRZ0JFSUNBZ0lBZ0dRQUFBQUFBQUJCQUlRQUFBQUFBQUJCQUtJQ0FnSURJQVRBQ09BQmdBR29XQ1BIMXZoVVNEMlp5WVc1amFYTjNZWFJ6YjI1dWJvSUJBaW9BbWdFS0NnZ3dMakF1TWpJMU5xQUJBUT09iMo1EGeaLY7BoVc8hWdfVzo-Lo52qsKdm1mJ8Tuc90vRKoYXiSdHyk5mLGJi7Zt29tvXtCxlBIkge8EnYYFHBA.Q2dad2NtOWtPak1pQ25KbGNHeHBkQzVqYjIwPQ' failed: 
+(anonymous) @ 41aae84387ee35c4.js:2Understand this error
+f357521356be93c0.js:2 task queue exceeded allotted deadline by 363ms
+(anonymous) @ f357521356be93c0.js:2Understand this warning
+f357521356be93c0.js:2 task queue exceeded allotted deadline by 159ms
+(anonymous) @ f357521356be93c0.js:2Understand this warning
+29f357521356be93c0.js:2 If you do not provide children, you must specify an aria-label for accessibility
+(anonymous) @ f357521356be93c0.js:2Understand this warning
+t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://vera-franciswatsonnn.replit.app/&size=32:1  Failed to load resource: the server responded with a status of 404 ()Understand this error
+t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://vera-franciswatsonnn.replit.app&size=32:1  Failed to load resource: the server responded with a status of 404 ()Understand this error
+3f357521356be93c0.js:2 An aria-label or aria-labelledby prop is required for accessibility.
+(anonymous) @ f357521356be93c0.js:2Understand this warning
+41aae84387ee35c4.js:2 WebSocket connection to 'wss://eval.kirk.platform.replit.com/wsv2/v2.public.Q2dZSW9LUE95UVlTQmdpL3Y4N0pCaUlFYTJseWF6QUFPdEVCQ2lSak1UUXpOR1ppTXkwNE1EQXpMVFEwWm1NdE9UYzNNUzA1WlRFME5tUTJaR1E1TkRBU0EyNXBlQm9XY21Wd2JHbDBMWEpsY0d3dFptbHNaWE10YTJseWF5SU5VMlZqZFhKbExVaGxZWEowY3lvUFpuSmhibU5wYzNkaGRITnZibTV1UWs0S0YzSmxjR3hwZEMxeVpYQnNMV0pzYjJOcmN5MXJhWEpyRWhWeVpYQnNhWFF0Y21Wd2JDMXRaWFJoTFd0cGNtc2FISEpsY0d4cGRDMXRZWEpuWVhKcGJtVXRZbXh2WTJ0ekxXdHBjbXRLQndqeDliNFZFQUZRQUZvUGFXNTBaVzUwWDNCbGNuTnZibUZzZUFCU0pRZ0JFSUNBZ0lBZ0dRQUFBQUFBQUJCQUlRQUFBQUFBQUJCQUtJQ0FnSURJQVRBQ09BQmdBR29XQ1BIMXZoVVNEMlp5WVc1amFYTjNZWFJ6YjI1dWJvSUJBaW9BbWdFS0NnZ3dMakF1TWpJMU5xQUJBUT09iMo1EGeaLY7BoVc8hWdfVzo-Lo52qsKdm1mJ8Tuc90vRKoYXiSdHyk5mLGJi7Zt29tvXtCxlBIkge8EnYYFHBA.Q2dad2NtOWtPak1pQ25KbGNHeHBkQzVqYjIwPQ' failed: 
+(anonymous) @ 41aae84387ee35c4.js:2
+(anonymous) @ ddb1927e4767b871.js:2
+n @ aad62d4c655bea24.js:2
+a @ aad62d4c655bea24.js:2
+(anonymous) @ aad62d4c655bea24.js:2
+(anonymous) @ aad62d4c655bea24.js:2
+connect @ 41aae84387ee35c4.js:2
+handleClose @ 41aae84387ee35c4.js:2
+n @ 41aae84387ee35c4.js:2Understand this error
+41aae84387ee35c4.js:2 WebSocket connection to 'wss://eval.kirk.platform.replit.com/wsv2/v2.public.Q2dZSW9LUE95UVlTQmdpL3Y4N0pCaUlFYTJseWF6QUFPdEVCQ2lSak1UUXpOR1ppTXkwNE1EQXpMVFEwWm1NdE9UYzNNUzA1WlRFME5tUTJaR1E1TkRBU0EyNXBlQm9XY21Wd2JHbDBMWEpsY0d3dFptbHNaWE10YTJseWF5SU5VMlZqZFhKbExVaGxZWEowY3lvUFpuSmhibU5wYzNkaGRITnZibTV1UWs0S0YzSmxjR3hwZEMxeVpYQnNMV0pzYjJOcmN5MXJhWEpyRWhWeVpYQnNhWFF0Y21Wd2JDMXRaWFJoTFd0cGNtc2FISEpsY0d4cGRDMXRZWEpuWVhKcGJtVXRZbXh2WTJ0ekxXdHBjbXRLQndqeDliNFZFQUZRQUZvUGFXNTBaVzUwWDNCbGNuTnZibUZzZUFCU0pRZ0JFSUNBZ0lBZ0dRQUFBQUFBQUJCQUlRQUFBQUFBQUJCQUtJQ0FnSURJQVRBQ09BQmdBR29XQ1BIMXZoVVNEMlp5WVc1amFYTjNZWFJ6YjI1dWJvSUJBaW9BbWdFS0NnZ3dMakF1TWpJMU5xQUJBUT09iMo1EGeaLY7BoVc8hWdfVzo-Lo52qsKdm1mJ8Tuc90vRKoYXiSdHyk5mLGJi7Zt29tvXtCxlBIkge8EnYYFHBA.Q2dad2NtOWtPak1pQ25KbGNHeHBkQzVqYjIwPQ' failed: 
+(anonymous) @ 41aae84387ee35c4.js:2
+(anonymous) @ ddb1927e4767b871.js:2
+n @ aad62d4c655bea24.js:2
+a @ aad62d4c655bea24.js:2
+(anonymous) @ aad62d4c655bea24.js:2
+(anonymous) @ aad62d4c655bea24.js:2
+connect @ 41aae84387ee35c4.js:2
+(anonymous) @ 41aae84387ee35c4.js:2
+o @ f357521356be93c0.js:2Understand this error
+analytics.google.com/g/collect?v=2&tid=G-MPJY3F1YEL&gtm=45je5c31v9135634466za200&_p=1764982651586&gcd=13l3l3l3l2l1&npa=0&dma=0&ul=en-us&sr=1280x720&cid=1277218920.1757283523&ecid=1969142723&ir=1&uaa=x86&uab=64&uafvl=Chromium%3B142.0.7444.176%7CGoogle%2520Chrome%3B142.0.7444.176%7CNot_A%2520Brand%3B99.0.0.0&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&are=1&frm=0&pscdl=&_eu=EBAIAAQ&_s=319&tag_exp=102015666~103116026~103200004~104527906~104528501~104684208~104684211~105391252~115583767~115938465~115938469~116184927~116184929~116217636~116217638~116514482~116682876&dl=https%3A%2F%2Freplit.com%2F%40franciswatsonnn%2FSecure-Hearts&dp=%2F%40franciswatsonnn%2FSecure-Hearts&dt=replEnvironmentDesktop&sid=1764975701&sct=40&seg=1&_tu=wAQ&en=Agent%20Used&_ee=1&ep.event_category=All&ep.value=0&_et=24073&tfd=20101071:1  Failed to load resource: net::ERR_CONNECTION_CLOSEDUnderstand this error
+f357521356be93c0.js:2 Missing field 'thinkingEnabled' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+f357521356be93c0.js:2 Missing field 'modelProfile' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+f357521356be93c0.js:2 Missing field 'enableAutomatedTesting' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+f357521356be93c0.js:2 Missing field 'webSearchEnabled' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+f357521356be93c0.js:2 Missing field 'imageGenerationEnabled' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+f357521356be93c0.js:2 Missing field 'autonomyLevel' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+f357521356be93c0.js:2 Missing field 'maxAutonomyEnabled' while writing result {
+  "__typename": "AgentSettings",
+  "chatMode": "discussion"
+}
+(anonymous) @ f357521356be93c0.js:2Understand this error
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'ambient-light-sensor'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'battery'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'execution-while-not-rendered'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'execution-while-out-of-viewport'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'layout-animations'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'legacy-image-formats'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'navigation-override'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'oversized-images'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'publickey-credentials'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'speaker-selection'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'unoptimized-images'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Unrecognized feature: 'unsized-media'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Allow attribute will take precedence over 'allowfullscreen'.Understand this warning
+c1434fb3-8003-44fc-9771-9e146d6dd940-00-1qxi40e7hhs4a.kirk.replit.dev/__replco/workspace_iframe.html?initialPath=%2F&id=%3Arav7%3A:32 Allow attribute will take precedence over 'allowpaymentrequest'.Understand this warning
+2injected.js:37 Select is changing from uncontrolled to controlled. Components should not switch from controlled to uncontrolled (or vice versa). Decide between using a controlled or uncontrolled value for the lifetime of the component.
