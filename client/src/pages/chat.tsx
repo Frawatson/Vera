@@ -1,5 +1,6 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -217,19 +218,25 @@ export default function Chat() {
                   >
                     <ArrowLeft className="h-5 w-5" />
                   </Button>
-                  <Avatar className="h-10 w-10 border border-border">
-                    <AvatarImage src={activeUser.image || undefined} />
-                    <AvatarFallback>{(activeUser.name || "U")[0]}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <h3 className="font-bold text-sm flex items-center gap-2">
-                      {activeUser.name}
-                      {activeUser.verified && <div className="text-emerald-500"><CheckCheck className="h-3 w-3" /></div>}
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      {activeUser.safetyRating} Safety Score
-                    </p>
-                  </div>
+                  <Link 
+                    href={`/profile/${activeUser.id}`}
+                    className="flex items-center gap-3 hover:opacity-80 transition-opacity cursor-pointer"
+                    data-testid="link-chat-user-profile"
+                  >
+                    <Avatar className="h-10 w-10 border border-border">
+                      <AvatarImage src={activeUser.image || undefined} />
+                      <AvatarFallback>{(activeUser.name || "U")[0]}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h3 className="font-bold text-sm flex items-center gap-2">
+                        {activeUser.name}
+                        {activeUser.verified && <div className="text-emerald-500"><CheckCheck className="h-3 w-3" /></div>}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        {activeUser.safetyRating} Safety Score
+                      </p>
+                    </div>
+                  </Link>
                 </div>
                 
                 <div className="flex items-center gap-2">
