@@ -5,12 +5,14 @@ async function fetchAuthUser(): Promise<User | null> {
   try {
     const response = await fetch("/api/auth/user", {
       credentials: "include",
+      cache: "no-store",
     });
     
-    if (!response.ok) {
-      if (response.status === 401) {
-        return null;
-      }
+    if (response.status === 401) {
+      return null;
+    }
+    
+    if (!response.ok && response.status !== 304) {
       throw new Error("Failed to fetch user");
     }
     
