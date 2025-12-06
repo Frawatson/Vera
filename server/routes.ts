@@ -739,8 +739,19 @@ export async function registerRoutes(
       const idBase64 = idImageBuffer.toString("base64");
       const selfieBase64 = selfieBuffer.toString("base64");
 
-      // Step 1: Extract info from ID
+      // Step 1: Extract info from ID and validate it's a real ID document
       const idResult = await extractIdInfo(idBase64, "image/jpeg");
+      
+      // Check if the uploaded image is actually a valid ID
+      if (!idResult.isValidId) {
+        await storage.updateVerificationRequest(requestId, {
+          status: "rejected",
+          idVerificationPassed: false,
+          faceMatchPassed: false,
+          rejectionReason: idResult.error || "The uploaded image is not a valid government-issued ID document. Please upload a clear photo of your driver's license, passport, or state ID.",
+        });
+        return;
+      }
       
       // Step 2: Compare names
       const formFullName = `${formFirstName} ${formLastName}`;
@@ -749,7 +760,7 @@ export async function registerRoutes(
       // Step 3: Compare faces
       const faceResult = await compareFaces(idBase64, "image/jpeg", selfieBase64, "image/jpeg");
 
-      const idVerificationPassed = idResult.success && nameComparison.match;
+      const idVerificationPassed = idResult.success && idResult.isValidId && nameComparison.match;
       const faceMatchPassed = faceResult.success && faceResult.match && faceResult.confidence >= 0.6;
 
       const overallPassed = idVerificationPassed && faceMatchPassed;

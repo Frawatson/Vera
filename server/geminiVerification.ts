@@ -10,6 +10,7 @@ const ai = new GoogleGenAI({
 
 export interface IdVerificationResult {
   success: boolean;
+  isValidId: boolean;
   extractedName: string | null;
   extractedDob: string | null;
   confidence: number;
@@ -38,16 +39,43 @@ export async function extractIdInfo(idImageBase64: string, mimeType: string): Pr
               },
             },
             {
-              text: `Analyze this government-issued ID document image and extract the following information in JSON format:
+              text: `You are a strict ID document verification system. Analyze this image carefully.
+
+FIRST: Determine if this is a valid government-issued ID document. Valid IDs include:
+- Driver's license
+- Passport
+- National ID card
+- State/Provincial ID card
+
+The image must show a REAL government-issued identification document with visible text fields like name, date of birth, and an official format.
+
+If the image is NOT a valid government ID (e.g., it shows an animal, object, random photo, screenshot, meme, or anything other than an official ID document), you MUST return:
 {
+  "isValidId": false,
+  "fullName": null,
+  "firstName": null,
+  "lastName": null,
+  "dateOfBirth": null,
+  "confidence": 0,
+  "reason": "Description of why this is not a valid ID"
+}
+
+If the image IS a valid government-issued ID document, extract the information and return:
+{
+  "isValidId": true,
   "fullName": "the person's full name as shown on the ID",
   "firstName": "first name only",
   "lastName": "last name only", 
   "dateOfBirth": "date of birth in YYYY-MM-DD format",
-  "confidence": a number from 0 to 1 indicating how confident you are in the extraction
+  "confidence": a number from 0 to 1 indicating how confident you are in the extraction,
+  "reason": null
 }
 
-If you cannot clearly read any field, set it to null. Only return the JSON, nothing else.`,
+If you cannot clearly read any field on a valid ID, set that field to null but keep isValidId as true.
+
+IMPORTANT: Be strict! Only accept clear photos of real government IDs. Reject anything else.
+
+Only return the JSON, nothing else.`,
             },
           ],
         },
@@ -74,6 +102,7 @@ If you cannot clearly read any field, set it to null. Only return the JSON, noth
       console.error("Failed to parse JSON from response:", text);
       return {
         success: false,
+        isValidId: false,
         extractedName: null,
         extractedDob: null,
         confidence: 0,
@@ -84,8 +113,21 @@ If you cannot clearly read any field, set it to null. Only return the JSON, noth
     const parsed = JSON.parse(jsonMatch[0]);
     console.log("Parsed ID info:", parsed);
     
+    // Check if the image was identified as a valid ID
+    if (parsed.isValidId === false) {
+      return {
+        success: false,
+        isValidId: false,
+        extractedName: null,
+        extractedDob: null,
+        confidence: 0,
+        error: parsed.reason || "The uploaded image is not a valid government-issued ID document",
+      };
+    }
+    
     return {
       success: true,
+      isValidId: true,
       extractedName: parsed.fullName || `${parsed.firstName || ''} ${parsed.lastName || ''}`.trim() || null,
       extractedDob: parsed.dateOfBirth || null,
       confidence: parsed.confidence || 0.5,
@@ -94,6 +136,7 @@ If you cannot clearly read any field, set it to null. Only return the JSON, noth
     console.error("Error extracting ID info:", error.message, error.stack);
     return {
       success: false,
+      isValidId: false,
       extractedName: null,
       extractedDob: null,
       confidence: 0,

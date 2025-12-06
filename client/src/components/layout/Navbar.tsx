@@ -205,15 +205,22 @@ export function Navbar() {
                 >
                   Join Premier
                 </Button>
-                <Link href="/verify">
-                  <Button 
-                    variant="outline" 
-                    className="border-primary text-primary hover:bg-primary hover:text-white"
-                    data-testid="button-get-verified"
-                  >
-                    Get Verified
-                  </Button>
-                </Link>
+                {user?.verified ? (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 border border-green-500/30 rounded-md" data-testid="badge-verified">
+                    <Shield className="h-4 w-4 text-green-500" />
+                    <span className="text-sm font-medium text-green-500">Verified</span>
+                  </div>
+                ) : (
+                  <Link href="/verify">
+                    <Button 
+                      variant="outline" 
+                      className="border-primary text-primary hover:bg-primary hover:text-white"
+                      data-testid="button-get-verified"
+                    >
+                      Get Verified
+                    </Button>
+                  </Link>
+                )}
                 
                 {/* User Menu Dropdown */}
                 <DropdownMenu>
@@ -414,20 +421,27 @@ export function Navbar() {
                     </Link>
                     
                     <div className="pt-4 border-t space-y-3">
-                      <Link 
-                        href="/verify"
-                        onClick={() => setIsOpen(false)}
-                        className="block"
-                      >
-                        <Button 
-                          variant="outline"
-                          className="w-full border-primary text-primary hover:bg-primary hover:text-white"
-                          data-testid="button-mobile-get-verified"
+                      {user?.verified ? (
+                        <div className="flex items-center justify-center gap-2 py-2 bg-green-500/10 border border-green-500/30 rounded-md" data-testid="badge-mobile-verified">
+                          <Shield className="h-4 w-4 text-green-500" />
+                          <span className="text-sm font-medium text-green-500">Verified Member</span>
+                        </div>
+                      ) : (
+                        <Link 
+                          href="/verify"
+                          onClick={() => setIsOpen(false)}
+                          className="block"
                         >
-                          <Shield className="h-4 w-4 mr-2" />
-                          Get Verified
-                        </Button>
-                      </Link>
+                          <Button 
+                            variant="outline"
+                            className="w-full border-primary text-primary hover:bg-primary hover:text-white"
+                            data-testid="button-mobile-get-verified"
+                          >
+                            <Shield className="h-4 w-4 mr-2" />
+                            Get Verified
+                          </Button>
+                        </Link>
+                      )}
                       <Button 
                         className="w-full bg-primary text-primary-foreground"
                         onClick={() => {
