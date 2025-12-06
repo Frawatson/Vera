@@ -12,7 +12,8 @@ import {
   ShieldAlert, 
   CheckCheck,
   AlertTriangle,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ArrowLeft
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
@@ -119,7 +120,7 @@ export default function Chat() {
         <div className="bg-card border border-border rounded-2xl shadow-xl w-full flex overflow-hidden">
           
           {/* Sidebar - Conversations */}
-          <div className="w-full md:w-80 border-r border-border flex flex-col bg-secondary/10">
+          <div className={`w-full md:w-80 border-r border-border flex flex-col bg-secondary/10 ${selectedUserId ? 'hidden md:flex' : 'flex'}`}>
             <div className="p-4 border-b border-border">
               <h2 className="font-serif text-xl font-bold text-primary">Messages</h2>
             </div>
@@ -184,12 +185,21 @@ export default function Chat() {
           </div>
 
           {/* Main Chat Area */}
-          <div className="hidden md:flex flex-1 flex-col bg-white dark:bg-slate-950 relative">
+          <div className={`flex-1 flex-col bg-white dark:bg-slate-950 relative ${selectedUserId ? 'flex' : 'hidden md:flex'}`}>
             
             {/* Chat Header */}
             {activeUser && (
-              <div className="h-16 border-b border-border flex items-center justify-between px-6 bg-white/80 backdrop-blur-md z-10">
+              <div className="h-16 border-b border-border flex items-center justify-between px-4 md:px-6 bg-white/80 backdrop-blur-md z-10">
                 <div className="flex items-center gap-3">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="md:hidden text-muted-foreground hover:text-primary"
+                    onClick={() => setSelectedUserId(null)}
+                    data-testid="button-back-to-conversations"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
                   <Avatar className="h-10 w-10 border border-border">
                     <AvatarImage src={activeUser.image || undefined} />
                     <AvatarFallback>{(activeUser.name || "U")[0]}</AvatarFallback>
