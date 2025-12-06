@@ -45,7 +45,7 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useUser, useUserPhotos, useReviews, useCreateConnection, useConnections, useIsBlocked, useBlockUser, useUnblockUser, useReportUser } from "@/lib/api";
-import { getCurrentUserId } from "@/lib/current-user";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { ReviewModal } from "@/components/reviews/ReviewModal";
 
@@ -59,7 +59,8 @@ export default function Profile() {
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
   
-  const currentUserId = getCurrentUserId();
+  const { user: currentUser } = useAuth();
+  const currentUserId = currentUser?.id;
   const { data: user, isLoading: isUserLoading } = useUser(id);
   const { data: photos = [] } = useUserPhotos(id);
   const { data: reviews = [] } = useReviews(id);
