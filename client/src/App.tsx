@@ -3,6 +3,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@/hooks/useAuth";
 import Home from "@/pages/home";
 import Discover from "@/pages/discover";
 import Safety from "@/pages/safety";
@@ -11,9 +12,28 @@ import Chat from "@/pages/chat";
 import NotFound from "@/pages/not-found";
 
 function Router() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route component={Home} />
+      </Switch>
+    );
+  }
+
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/" component={Discover} />
       <Route path="/discover" component={Discover} />
       <Route path="/safety" component={Safety} />
       <Route path="/verify" component={Verify} />
