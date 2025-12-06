@@ -8,6 +8,35 @@ const ai = new GoogleGenAI({
   },
 });
 
+// Detect image mime type from base64 data using magic bytes
+function detectMimeTypeFromBase64(base64Data: string): string {
+  try {
+    // Decode first few bytes to check magic numbers
+    const bytes = Buffer.from(base64Data.slice(0, 32), 'base64');
+    
+    // JPEG: FF D8 FF
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+      return 'image/jpeg';
+    }
+    // PNG: 89 50 4E 47
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+      return 'image/png';
+    }
+    // GIF: 47 49 46 38
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+      return 'image/gif';
+    }
+    // WebP: 52 49 46 46 ... 57 45 42 50
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
+      return 'image/webp';
+    }
+    // Default to JPEG as most common
+    return 'image/jpeg';
+  } catch {
+    return 'image/jpeg';
+  }
+}
+
 export interface IdVerificationResult {
   success: boolean;
   isValidId: boolean;
@@ -26,12 +55,22 @@ export interface FaceComparisonResult {
 
 export async function extractIdInfo(idImageBase64: string, mimeType: string): Promise<IdVerificationResult> {
   try {
-    console.log(`[Gemini] Calling extractIdInfo with mimeType: ${mimeType}, base64 length: ${idImageBase64.length}`);
+    // Detect actual mime type from image data (more reliable than file extension)
+    const detectedMimeType = detectMimeTypeFromBase64(idImageBase64);
+    console.log(`[Gemini] extractIdInfo - provided mimeType: ${mimeType}, detected: ${detectedMimeType}, base64 length: ${idImageBase64.length}`);
     
-    // Only support standard web image formats
-    const supportedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    const effectiveMimeType = supportedMimeTypes.includes(mimeType) ? mimeType : 'image/jpeg';
-    console.log(`[Gemini] Using mimeType: ${effectiveMimeType}`);
+    // Validate base64 data looks reasonable
+    if (!idImageBase64 || idImageBase64.length < 100) {
+      console.error(`[Gemini] Invalid image data - too short: ${idImageBase64?.length || 0} chars`);
+      return {
+        success: false,
+        isValidId: false,
+        extractedName: null,
+        extractedDob: null,
+        confidence: 0,
+        error: "Invalid image data - image appears to be empty or corrupted",
+      };
+    }
     
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
@@ -41,7 +80,7 @@ export async function extractIdInfo(idImageBase64: string, mimeType: string): Pr
           parts: [
             {
               inlineData: {
-                mimeType: effectiveMimeType,
+                mimeType: detectedMimeType,
                 data: idImageBase64,
               },
             },
@@ -164,12 +203,10 @@ export async function compareFaces(
   selfieMimeType: string
 ): Promise<FaceComparisonResult> {
   try {
-    console.log(`[Gemini] Calling compareFaces with idMimeType: ${idMimeType}, selfieMimeType: ${selfieMimeType}`);
-    
-    // Only support standard web image formats
-    const supportedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    const effectiveIdMimeType = supportedMimeTypes.includes(idMimeType) ? idMimeType : 'image/jpeg';
-    const effectiveSelfieMimeType = supportedMimeTypes.includes(selfieMimeType) ? selfieMimeType : 'image/jpeg';
+    // Detect actual mime types from image data
+    const detectedIdMimeType = detectMimeTypeFromBase64(idImageBase64);
+    const detectedSelfieMimeType = detectMimeTypeFromBase64(selfieBase64);
+    console.log(`[Gemini] compareFaces - ID mimeType: ${detectedIdMimeType}, Selfie mimeType: ${detectedSelfieMimeType}`);
     
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
@@ -179,13 +216,13 @@ export async function compareFaces(
           parts: [
             {
               inlineData: {
-                mimeType: effectiveIdMimeType,
+                mimeType: detectedIdMimeType,
                 data: idImageBase64,
               },
             },
             {
               inlineData: {
-                mimeType: effectiveSelfieMimeType,
+                mimeType: detectedSelfieMimeType,
                 data: selfieBase64,
               },
             },
