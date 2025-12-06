@@ -242,3 +242,50 @@ export function usePendingRequests(userId: string | undefined) {
     enabled: !!userId,
   });
 }
+
+// Block user hooks
+export function useIsBlocked(userId: string | undefined) {
+  return useQuery<{ isBlocked: boolean }>({
+    queryKey: [`/api/users/${userId}/blocked`],
+    enabled: !!userId,
+  });
+}
+
+export function useBlockUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/block`, {});
+      return await res.json();
+    },
+    onSuccess: (_, userId) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}/blocked`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/discover"] });
+    },
+  });
+}
+
+export function useUnblockUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      await apiRequest("DELETE", `/api/users/${userId}/block`, {});
+    },
+    onSuccess: (_, userId) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}/blocked`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/discover"] });
+    },
+  });
+}
+
+// Report user hooks
+export function useReportUser() {
+  return useMutation({
+    mutationFn: async ({ userId, reason, details }: { userId: string; reason: string; details?: string }) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/report`, { reason, details });
+      return await res.json();
+    },
+  });
+}

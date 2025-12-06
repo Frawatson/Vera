@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema } from "@shared/schema";
+import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema, insertUserReportSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
 import { setupAuth, isAuthenticated } from "./customAuth";
 import { z } from "zod";
@@ -372,6 +372,100 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error setting primary photo:", error);
       res.status(500).json({ error: "Failed to set primary photo" });
+    }
+  });
+
+  // Block a user
+  app.post("/api/users/:id/block", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const blockedId = req.params.id;
+      
+      if (currentUserId === blockedId) {
+        return res.status(400).json({ error: "You cannot block yourself" });
+      }
+      
+      const existingBlock = await storage.isUserBlocked(currentUserId, blockedId);
+      if (existingBlock) {
+        return res.status(400).json({ error: "User is already blocked" });
+      }
+      
+      const block = await storage.blockUser(currentUserId, blockedId);
+      res.status(201).json(block);
+    } catch (error) {
+      console.error("Error blocking user:", error);
+      res.status(500).json({ error: "Failed to block user" });
+    }
+  });
+
+  // Unblock a user
+  app.delete("/api/users/:id/block", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const blockedId = req.params.id;
+      
+      const success = await storage.unblockUser(currentUserId, blockedId);
+      if (!success) {
+        return res.status(404).json({ error: "Block not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error unblocking user:", error);
+      res.status(500).json({ error: "Failed to unblock user" });
+    }
+  });
+
+  // Get list of blocked users
+  app.get("/api/users/blocked", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const blockedUsers = await storage.getBlockedUsers(currentUserId);
+      res.json(blockedUsers);
+    } catch (error) {
+      console.error("Error fetching blocked users:", error);
+      res.status(500).json({ error: "Failed to fetch blocked users" });
+    }
+  });
+
+  // Check if a user is blocked
+  app.get("/api/users/:id/blocked", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const blockedId = req.params.id;
+      const isBlocked = await storage.isUserBlocked(currentUserId, blockedId);
+      res.json({ isBlocked });
+    } catch (error) {
+      console.error("Error checking block status:", error);
+      res.status(500).json({ error: "Failed to check block status" });
+    }
+  });
+
+  // Report a user
+  app.post("/api/users/:id/report", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const reportedId = req.params.id;
+      
+      if (currentUserId === reportedId) {
+        return res.status(400).json({ error: "You cannot report yourself" });
+      }
+      
+      const validatedData = insertUserReportSchema.parse({
+        reporterId: currentUserId,
+        reportedId,
+        reason: req.body.reason,
+        details: req.body.details,
+      });
+      
+      const report = await storage.createReport(validatedData);
+      res.status(201).json(report);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        const validationError = fromError(error);
+        return res.status(400).json({ error: validationError.toString() });
+      }
+      console.error("Error reporting user:", error);
+      res.status(500).json({ error: "Failed to report user" });
     }
   });
 

@@ -1,6 +1,6 @@
 import { db } from './db';
-import { users, connections, messages, reviews, userPhotos, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto } from '@shared/schema';
-import { eq, and, or, sql, desc, asc, ne } from 'drizzle-orm';
+import { users, connections, messages, reviews, userPhotos, blockedUsers, userReports, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto, type BlockedUser, type InsertBlockedUser, type UserReport, type InsertUserReport } from '@shared/schema';
+import { eq, and, or, sql, desc, asc, ne, notInArray } from 'drizzle-orm';
 
 export interface DiscoveryFilters {
   currentUserId: string;
@@ -49,6 +49,15 @@ export interface IStorage {
   getUserPhotos(userId: string): Promise<UserPhoto[]>;
   deleteUserPhoto(id: string): Promise<boolean>;
   setPrimaryPhoto(userId: string, photoId: string): Promise<UserPhoto | undefined>;
+  
+  blockUser(blockerId: string, blockedId: string): Promise<BlockedUser>;
+  unblockUser(blockerId: string, blockedId: string): Promise<boolean>;
+  getBlockedUsers(userId: string): Promise<BlockedUser[]>;
+  isUserBlocked(blockerId: string, blockedId: string): Promise<boolean>;
+  getBlockedUserIds(userId: string): Promise<string[]>;
+  
+  createReport(report: InsertUserReport): Promise<UserReport>;
+  getReportsByReporter(reporterId: string): Promise<UserReport[]>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -114,6 +123,9 @@ export class DrizzleStorage implements IStorage {
   }
 
   async getDiscoveryUsers(filters: DiscoveryFilters): Promise<UserWithScore[]> {
+    // Get blocked user IDs to exclude
+    const blockedUserIds = await this.getBlockedUserIds(filters.currentUserId);
+    
     // Get all users except current user
     const allUsers = await db.select().from(users).where(ne(users.id, filters.currentUserId));
     
@@ -127,6 +139,9 @@ export class DrizzleStorage implements IStorage {
         .filter(c => c.status === 'accepted' || c.status === 'pending')
         .map(c => c.requesterId === filters.currentUserId ? c.receiverId : c.requesterId)
     );
+    
+    // Add blocked users to exclusion set
+    blockedUserIds.forEach(id => connectedUserIds.add(id));
     
     // Calculate popularity count for each user (number of accepted connections)
     const popularityMap = new Map<string, number>();
@@ -403,6 +418,58 @@ export class DrizzleStorage implements IStorage {
       .where(and(eq(userPhotos.id, photoId), eq(userPhotos.userId, userId)))
       .returning();
     return result[0];
+  }
+
+  async blockUser(blockerId: string, blockedId: string): Promise<BlockedUser> {
+    const result = await db.insert(blockedUsers).values({
+      blockerId,
+      blockedId,
+    }).returning();
+    return result[0];
+  }
+
+  async unblockUser(blockerId: string, blockedId: string): Promise<boolean> {
+    const result = await db.delete(blockedUsers).where(
+      and(
+        eq(blockedUsers.blockerId, blockerId),
+        eq(blockedUsers.blockedId, blockedId)
+      )
+    ).returning();
+    return result.length > 0;
+  }
+
+  async getBlockedUsers(userId: string): Promise<BlockedUser[]> {
+    return await db.select().from(blockedUsers)
+      .where(eq(blockedUsers.blockerId, userId))
+      .orderBy(desc(blockedUsers.createdAt));
+  }
+
+  async isUserBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+    const result = await db.select().from(blockedUsers).where(
+      and(
+        eq(blockedUsers.blockerId, blockerId),
+        eq(blockedUsers.blockedId, blockedId)
+      )
+    ).limit(1);
+    return result.length > 0;
+  }
+
+  async getBlockedUserIds(userId: string): Promise<string[]> {
+    const blocked = await db.select({ blockedId: blockedUsers.blockedId })
+      .from(blockedUsers)
+      .where(eq(blockedUsers.blockerId, userId));
+    return blocked.map(b => b.blockedId);
+  }
+
+  async createReport(report: InsertUserReport): Promise<UserReport> {
+    const result = await db.insert(userReports).values(report).returning();
+    return result[0];
+  }
+
+  async getReportsByReporter(reporterId: string): Promise<UserReport[]> {
+    return await db.select().from(userReports)
+      .where(eq(userReports.reporterId, reporterId))
+      .orderBy(desc(userReports.createdAt));
   }
 }
 

@@ -3,6 +3,23 @@ import { Footer } from "@/components/layout/Footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { 
   ShieldCheck, 
   Crown, 
@@ -13,12 +30,21 @@ import {
   MessageCircle,
   Star,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Ban,
+  Flag,
+  MoreVertical
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { useUser, useUserPhotos, useReviews, useCreateConnection, useConnections } from "@/lib/api";
+import { useUser, useUserPhotos, useReviews, useCreateConnection, useConnections, useIsBlocked, useBlockUser, useUnblockUser, useReportUser } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/current-user";
 import { useToast } from "@/hooks/use-toast";
 import { ReviewModal } from "@/components/reviews/ReviewModal";
@@ -29,13 +55,22 @@ export default function Profile() {
   const { toast } = useToast();
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
   
   const currentUserId = getCurrentUserId();
   const { data: user, isLoading: isUserLoading } = useUser(id);
   const { data: photos = [] } = useUserPhotos(id);
   const { data: reviews = [] } = useReviews(id);
   const { data: connections = [] } = useConnections(currentUserId || undefined, undefined);
+  const { data: blockStatus } = useIsBlocked(id);
   const createConnection = useCreateConnection();
+  const blockUser = useBlockUser();
+  const unblockUser = useUnblockUser();
+  const reportUser = useReportUser();
+  
+  const isBlocked = blockStatus?.isBlocked || false;
 
   const existingConnection = connections.find(
     c => (c.requesterId === currentUserId && c.receiverId === id) ||
@@ -55,7 +90,6 @@ export default function Profile() {
           toast({
             title: "Connection Request Sent",
             description: "If they accept, you'll be able to chat safely.",
-            duration: 3000,
           });
         },
         onError: (error: any) => {
@@ -66,7 +100,72 @@ export default function Profile() {
             variant: "destructive",
             title: "Error",
             description: message,
-            duration: 3000,
+          });
+        },
+      }
+    );
+  };
+
+  const handleBlock = () => {
+    if (!id) return;
+    
+    blockUser.mutate(id, {
+      onSuccess: () => {
+        toast({
+          title: "User Blocked",
+          description: "This user has been blocked and will no longer appear in your feed.",
+        });
+      },
+      onError: () => {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to block user. Please try again.",
+        });
+      },
+    });
+  };
+
+  const handleUnblock = () => {
+    if (!id) return;
+    
+    unblockUser.mutate(id, {
+      onSuccess: () => {
+        toast({
+          title: "User Unblocked",
+          description: "This user has been unblocked.",
+        });
+      },
+      onError: () => {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to unblock user. Please try again.",
+        });
+      },
+    });
+  };
+
+  const handleReport = () => {
+    if (!id || !reportReason) return;
+    
+    reportUser.mutate(
+      { userId: id, reason: reportReason, details: reportDetails || undefined },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Report Submitted",
+            description: "Thank you for helping keep our community safe. We'll review your report.",
+          });
+          setIsReportOpen(false);
+          setReportReason("");
+          setReportDetails("");
+        },
+        onError: () => {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to submit report. Please try again.",
           });
         },
       }
@@ -199,7 +298,7 @@ export default function Profile() {
                   <Button 
                     className="flex-1 bg-primary"
                     onClick={handleConnect}
-                    disabled={createConnection.isPending}
+                    disabled={createConnection.isPending || isBlocked}
                     data-testid="button-connect-user"
                   >
                     <Heart className="mr-2 h-4 w-4" /> Connect
@@ -212,7 +311,52 @@ export default function Profile() {
                 >
                   <Star className="mr-2 h-4 w-4" /> Review
                 </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" data-testid="button-more-options">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {isBlocked ? (
+                      <DropdownMenuItem 
+                        onClick={handleUnblock}
+                        disabled={unblockUser.isPending}
+                        data-testid="button-unblock-user"
+                      >
+                        <Ban className="mr-2 h-4 w-4" />
+                        Unblock User
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem 
+                        onClick={handleBlock}
+                        disabled={blockUser.isPending}
+                        className="text-red-600 focus:text-red-600"
+                        data-testid="button-block-user"
+                      >
+                        <Ban className="mr-2 h-4 w-4" />
+                        Block User
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem 
+                      onClick={() => setIsReportOpen(true)}
+                      className="text-red-600 focus:text-red-600"
+                      data-testid="button-report-user"
+                    >
+                      <Flag className="mr-2 h-4 w-4" />
+                      Report User
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
+              
+              {isBlocked && (
+                <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-center">
+                  <p className="text-sm text-red-600 font-medium" data-testid="text-user-blocked">
+                    You have blocked this user
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-2 space-y-6">
@@ -330,6 +474,67 @@ export default function Profile() {
         onClose={() => setIsReviewOpen(false)} 
         userId={id || ""}
       />
+
+      <Dialog open={isReportOpen} onOpenChange={setIsReportOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Report User</DialogTitle>
+            <DialogDescription>
+              Help us keep the community safe by reporting inappropriate behavior.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="report-reason">Reason for Report</Label>
+              <Select value={reportReason} onValueChange={setReportReason}>
+                <SelectTrigger id="report-reason" data-testid="select-report-reason">
+                  <SelectValue placeholder="Select a reason" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="harassment">Harassment or Bullying</SelectItem>
+                  <SelectItem value="fake_profile">Fake or Misleading Profile</SelectItem>
+                  <SelectItem value="inappropriate_content">Inappropriate Content</SelectItem>
+                  <SelectItem value="scam">Scam or Fraud</SelectItem>
+                  <SelectItem value="unsafe_behavior">Unsafe Behavior</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="report-details">Additional Details (Optional)</Label>
+              <Textarea
+                id="report-details"
+                placeholder="Please provide any additional information..."
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                className="min-h-[100px]"
+                data-testid="input-report-details"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsReportOpen(false);
+                setReportReason("");
+                setReportDetails("");
+              }}
+              data-testid="button-cancel-report"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleReport}
+              disabled={!reportReason || reportUser.isPending}
+              className="bg-red-600 hover:bg-red-700"
+              data-testid="button-submit-report"
+            >
+              Submit Report
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
