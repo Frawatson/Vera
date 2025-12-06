@@ -291,3 +291,39 @@ export function useReportUser() {
     },
   });
 }
+
+// Verification status hook
+export interface VerificationStatus {
+  status: "none" | "pending" | "processing" | "submitted" | "approved" | "rejected";
+  verified: boolean;
+  idVerificationPassed?: boolean;
+  faceMatchPassed?: boolean;
+  rejectionReason?: string;
+  createdAt?: string;
+}
+
+export function useVerificationStatus(userId: string | undefined, isOwnProfile: boolean) {
+  const shouldFetch = isOwnProfile && !!userId;
+  
+  return useQuery<VerificationStatus>({
+    queryKey: ["/api/verification/status", userId, isOwnProfile],
+    queryFn: async () => {
+      if (!shouldFetch) {
+        return { status: "none" as const, verified: false };
+      }
+      const res = await fetch("/api/verification/status", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch verification status");
+      return res.json();
+    },
+    enabled: shouldFetch,
+    staleTime: shouldFetch ? 0 : Infinity,
+    refetchInterval: (query) => {
+      if (!shouldFetch) return false;
+      const data = query.state.data;
+      if (data?.status === "processing" || data?.status === "pending" || data?.status === "submitted") {
+        return 3000;
+      }
+      return false;
+    },
+  });
+}

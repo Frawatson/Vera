@@ -33,7 +33,10 @@ import {
   ChevronRight,
   Ban,
   Flag,
-  MoreVertical
+  MoreVertical,
+  AlertCircle,
+  Clock,
+  XCircle
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -43,8 +46,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { motion } from "framer-motion";
 import { useState } from "react";
-import { useParams, useLocation } from "wouter";
-import { useUser, useUserPhotos, useReviews, useCreateConnection, useConnections, useIsBlocked, useBlockUser, useUnblockUser, useReportUser } from "@/lib/api";
+import { useParams, useLocation, Link } from "wouter";
+import { useUser, useUserPhotos, useReviews, useCreateConnection, useConnections, useIsBlocked, useBlockUser, useUnblockUser, useReportUser, useVerificationStatus } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { ReviewModal } from "@/components/reviews/ReviewModal";
@@ -71,6 +74,9 @@ export default function Profile() {
   const unblockUser = useUnblockUser();
   const reportUser = useReportUser();
   
+  const isOwnProfile = currentUserId === id;
+  const { data: verificationStatus } = useVerificationStatus(currentUserId, isOwnProfile);
+  
   const isBlocked = blockStatus?.isBlocked || false;
 
   const existingConnection = connections.find(
@@ -82,7 +88,7 @@ export default function Profile() {
   const isPending = existingConnection?.status === "pending";
 
   const handleConnect = () => {
-    if (!id) return;
+    if (!id || !currentUserId) return;
     
     createConnection.mutate(
       { receiverId: id, requesterId: currentUserId, status: "pending" },
@@ -227,6 +233,68 @@ export default function Profile() {
           >
             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Discover
           </Button>
+
+          {isOwnProfile && verificationStatus && verificationStatus.status !== "none" && (
+            <div className={`mb-6 p-4 rounded-lg flex items-center gap-3 ${
+              verificationStatus.status === "approved" 
+                ? "bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800" 
+                : verificationStatus.status === "rejected"
+                ? "bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800"
+                : "bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800"
+            }`} data-testid="verification-status-banner">
+              {verificationStatus.status === "approved" ? (
+                <>
+                  <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                  <div>
+                    <p className="font-medium text-emerald-700 dark:text-emerald-400">Identity Verified</p>
+                    <p className="text-sm text-emerald-600 dark:text-emerald-500">Your identity has been successfully verified.</p>
+                  </div>
+                </>
+              ) : verificationStatus.status === "rejected" ? (
+                <>
+                  <XCircle className="h-5 w-5 text-red-600" />
+                  <div className="flex-1">
+                    <p className="font-medium text-red-700 dark:text-red-400">Verification Failed</p>
+                    <p className="text-sm text-red-600 dark:text-red-500">
+                      {verificationStatus.rejectionReason || "Your verification was not approved."}
+                    </p>
+                  </div>
+                  <Link href="/verify">
+                    <Button variant="outline" size="sm" className="border-red-300 text-red-700 hover:bg-red-100" data-testid="button-retry-verification">
+                      Try Again
+                    </Button>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Clock className="h-5 w-5 text-amber-600 animate-pulse" />
+                  <div>
+                    <p className="font-medium text-amber-700 dark:text-amber-400">Verification In Progress</p>
+                    <p className="text-sm text-amber-600 dark:text-amber-500">
+                      {verificationStatus.status === "submitted" 
+                        ? "Your verification has been submitted and is being processed."
+                        : "We're reviewing your documents. This usually takes a few seconds."}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {isOwnProfile && (!verificationStatus || verificationStatus.status === "none") && !user.verified && (
+            <div className="mb-6 p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 flex items-center gap-3" data-testid="verification-prompt-banner">
+              <AlertCircle className="h-5 w-5 text-blue-600" />
+              <div className="flex-1">
+                <p className="font-medium text-blue-700 dark:text-blue-400">Get Verified</p>
+                <p className="text-sm text-blue-600 dark:text-blue-500">Verify your identity to build trust with other members.</p>
+              </div>
+              <Link href="/verify">
+                <Button size="sm" className="bg-blue-600 hover:bg-blue-700" data-testid="button-start-verification">
+                  Verify Now
+                </Button>
+              </Link>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-1">

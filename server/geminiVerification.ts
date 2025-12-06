@@ -39,17 +39,26 @@ export async function extractIdInfo(idImageBase64: string, mimeType: string): Pr
               },
             },
             {
-              text: `You are a strict ID document verification system. Analyze this image carefully.
+              text: `You are an EXTREMELY STRICT ID document verification system. Your job is to REJECT anything that is not a genuine government-issued ID.
 
-FIRST: Determine if this is a valid government-issued ID document. Valid IDs include:
-- Driver's license
-- Passport
-- National ID card
-- State/Provincial ID card
+CRITICAL REJECTION CRITERIA - Set isValidId to FALSE if ANY of these apply:
+- Image shows an ANIMAL (dog, cat, pet, bird, etc.) - REJECT
+- Image shows a PERSON without an ID document - REJECT
+- Image shows a SELFIE or portrait photo - REJECT  
+- Image shows an OBJECT (car, food, scenery, etc.) - REJECT
+- Image shows a SCREENSHOT or digital image of an ID - REJECT
+- Image shows a MEME, cartoon, or illustration - REJECT
+- Image is BLURRY or unreadable - REJECT
+- Image does not clearly show an official government ID card/document - REJECT
 
-The image must show a REAL government-issued identification document with visible text fields like name, date of birth, and an official format.
+ONLY accept if ALL of these are TRUE:
+1. Image shows a PHYSICAL government-issued ID card or document
+2. The ID has official government formatting (holograms, seals, structured layout)
+3. The ID contains visible text fields: full name, date of birth, ID number
+4. The ID type is one of: Driver's License, Passport, National ID, State ID
+5. The document appears genuine and not a photo of a photo
 
-If the image is NOT a valid government ID (e.g., it shows an animal, object, random photo, screenshot, meme, or anything other than an official ID document), you MUST return:
+If the image is NOT a valid government ID, return:
 {
   "isValidId": false,
   "fullName": null,
@@ -57,25 +66,21 @@ If the image is NOT a valid government ID (e.g., it shows an animal, object, ran
   "lastName": null,
   "dateOfBirth": null,
   "confidence": 0,
-  "reason": "Description of why this is not a valid ID"
+  "reason": "Specific description of what the image shows and why it's not a valid ID"
 }
 
-If the image IS a valid government-issued ID document, extract the information and return:
+ONLY if the image IS definitely a genuine government-issued ID document, return:
 {
   "isValidId": true,
   "fullName": "the person's full name as shown on the ID",
   "firstName": "first name only",
   "lastName": "last name only", 
   "dateOfBirth": "date of birth in YYYY-MM-DD format",
-  "confidence": a number from 0 to 1 indicating how confident you are in the extraction,
+  "confidence": a number from 0 to 1,
   "reason": null
 }
 
-If you cannot clearly read any field on a valid ID, set that field to null but keep isValidId as true.
-
-IMPORTANT: Be strict! Only accept clear photos of real government IDs. Reject anything else.
-
-Only return the JSON, nothing else.`,
+BE EXTREMELY STRICT. When in doubt, REJECT. Only return the JSON.`,
             },
           ],
         },
