@@ -21,7 +21,7 @@ export class ObjectStorageService {
     const extension = this.getExtensionFromContentType(contentType);
     const objectName = `uploads/${objectId}${extension}`;
     
-    const result = await client.uploadFromBytes(objectName, buffer);
+    const result = await client.uploadFromBytes(objectName, buffer, { compress: false });
     
     if (!result.ok) {
       throw new Error(`Failed to upload: ${result.error.message}`);
