@@ -200,3 +200,11 @@ export function useSetPrimaryPhoto() {
     },
   });
 }
+
+// Pending connection requests hooks
+export function usePendingRequests(userId: string | undefined) {
+  return useQuery<Connection[]>({
+    queryKey: [`/api/connections/pending/${userId}`],
+    enabled: !!userId,
+  });
+}

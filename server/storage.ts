@@ -13,8 +13,10 @@ export interface IStorage {
   
   createConnection(connection: InsertConnection): Promise<Connection>;
   getConnections(userId: string, status?: string): Promise<Connection[]>;
+  getConnectionById(id: string): Promise<Connection | undefined>;
   getExistingConnection(userId1: string, userId2: string): Promise<Connection | undefined>;
   updateConnectionStatus(id: string, status: string): Promise<Connection | undefined>;
+  getPendingRequestsForUser(userId: string): Promise<Connection[]>;
   
   createMessage(message: InsertMessage): Promise<Message>;
   getConversation(userId: string, otherUserId: string): Promise<Message[]>;
@@ -126,12 +128,26 @@ export class DrizzleStorage implements IStorage {
     return await db.select().from(connections).where(whereCondition);
   }
 
+  async getConnectionById(id: string): Promise<Connection | undefined> {
+    const result = await db.select().from(connections).where(eq(connections.id, id)).limit(1);
+    return result[0];
+  }
+
   async updateConnectionStatus(id: string, status: string): Promise<Connection | undefined> {
     const result = await db.update(connections)
       .set({ status, updatedAt: new Date() })
       .where(eq(connections.id, id))
       .returning();
     return result[0];
+  }
+
+  async getPendingRequestsForUser(userId: string): Promise<Connection[]> {
+    return await db.select().from(connections).where(
+      and(
+        eq(connections.receiverId, userId),
+        eq(connections.status, "pending")
+      )
+    );
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {

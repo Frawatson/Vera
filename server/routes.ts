@@ -140,18 +140,44 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/connections/:id", async (req, res) => {
+  // Get pending connection requests for a user (where they are the receiver)
+  app.get("/api/connections/pending/:userId", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId;
+      const currentUserId = req.user?.id;
+      
+      if (currentUserId !== userId) {
+        return res.status(403).json({ error: "You can only view your own pending requests" });
+      }
+      
+      const pendingRequests = await storage.getPendingRequestsForUser(userId);
+      res.json(pendingRequests);
+    } catch (error) {
+      console.error("Error fetching pending requests:", error);
+      res.status(500).json({ error: "Failed to fetch pending requests" });
+    }
+  });
+
+  app.patch("/api/connections/:id", isAuthenticated, async (req: any, res) => {
     try {
       const { status } = req.body;
+      const currentUserId = req.user?.id;
       
       if (!status) {
         return res.status(400).json({ error: "status is required" });
       }
       
-      const connection = await storage.updateConnectionStatus(req.params.id, status);
-      if (!connection) {
+      // Verify the current user is the receiver of the connection request
+      const existingConnection = await storage.getConnectionById(req.params.id);
+      if (!existingConnection) {
         return res.status(404).json({ error: "Connection not found" });
       }
+      
+      if (existingConnection.receiverId !== currentUserId) {
+        return res.status(403).json({ error: "You can only update connection requests sent to you" });
+      }
+      
+      const connection = await storage.updateConnectionStatus(req.params.id, status);
       res.json(connection);
     } catch (error) {
       console.error("Error updating connection:", error);

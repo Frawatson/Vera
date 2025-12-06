@@ -152,8 +152,8 @@ export default function Chat() {
                       >
                         <div className="relative">
                           <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
-                            <AvatarImage src={user.image} />
-                            <AvatarFallback>{user.name[0]}</AvatarFallback>
+                            <AvatarImage src={user.image || undefined} />
+                            <AvatarFallback>{(user.name || "U")[0]}</AvatarFallback>
                           </Avatar>
                         </div>
                         <div className="flex-1 min-w-0">
@@ -190,8 +190,8 @@ export default function Chat() {
               <div className="h-16 border-b border-border flex items-center justify-between px-6 bg-white/80 backdrop-blur-md z-10">
                 <div className="flex items-center gap-3">
                   <Avatar className="h-10 w-10 border border-border">
-                    <AvatarImage src={activeUser.image} />
-                    <AvatarFallback>{activeUser.name[0]}</AvatarFallback>
+                    <AvatarImage src={activeUser.image || undefined} />
+                    <AvatarFallback>{(activeUser.name || "U")[0]}</AvatarFallback>
                   </Avatar>
                   <div>
                     <h3 className="font-bold text-sm flex items-center gap-2">

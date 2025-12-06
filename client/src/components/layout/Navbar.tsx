@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Shield, Menu, MessageCircle, Settings, LogOut, User, ChevronDown } from "lucide-react";
+import { Shield, Menu, MessageCircle, Settings, LogOut, User, ChevronDown, Bell, Check, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -16,12 +16,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { queryClient } from "@/lib/queryClient";
+import { usePendingRequests, useUpdateConnection, useUsers } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 export function Navbar() {
   const [location, setLocation] = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [showMembership, setShowMembership] = useState(false);
   const { isAuthenticated, user } = useAuth();
+  const { toast } = useToast();
+  
+  const { data: pendingRequests = [] } = usePendingRequests(user?.id);
+  const { data: allUsers = [] } = useUsers();
+  const updateConnection = useUpdateConnection();
 
   const publicNavItems = [
     { label: "Home", href: "/" },
@@ -33,6 +40,42 @@ export function Navbar() {
   ];
 
   const navItems = isAuthenticated ? authNavItems : publicNavItems;
+  
+  const getRequesterInfo = (requesterId: string) => {
+    return allUsers.find(u => u.id === requesterId);
+  };
+  
+  const handleAcceptRequest = (connectionId: string, requesterName: string) => {
+    updateConnection.mutate(
+      { id: connectionId, status: "accepted" },
+      {
+        onSuccess: () => {
+          toast({ title: "Connection Accepted", description: `You are now connected with ${requesterName}!` });
+          queryClient.invalidateQueries({ queryKey: [`/api/connections/pending/${user?.id}`] });
+          queryClient.invalidateQueries({ queryKey: ["/api/connections"] });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "Error", description: "Failed to accept request" });
+        }
+      }
+    );
+  };
+  
+  const handleRejectRequest = (connectionId: string, requesterName: string) => {
+    updateConnection.mutate(
+      { id: connectionId, status: "rejected" },
+      {
+        onSuccess: () => {
+          toast({ title: "Request Declined", description: `Connection request from ${requesterName} was declined.` });
+          queryClient.invalidateQueries({ queryKey: [`/api/connections/pending/${user?.id}`] });
+          queryClient.invalidateQueries({ queryKey: ["/api/connections"] });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "Error", description: "Failed to decline request" });
+        }
+      }
+    );
+  };
 
   const handleLogout = async () => {
     try {
@@ -84,6 +127,71 @@ export function Navbar() {
             ))}
             {isAuthenticated ? (
               <>
+                {/* Notifications Bell */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="text-foreground/80 hover:text-gold relative" data-testid="button-notifications">
+                      <Bell className="h-5 w-5" />
+                      {pendingRequests.length > 0 && (
+                        <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-gold text-primary text-[10px] font-bold flex items-center justify-center">
+                          {pendingRequests.length}
+                        </span>
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-80">
+                    <DropdownMenuLabel>Connection Requests</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {pendingRequests.length === 0 ? (
+                      <div className="p-4 text-center text-muted-foreground text-sm">
+                        No pending requests
+                      </div>
+                    ) : (
+                      pendingRequests.map((request) => {
+                        const requester = getRequesterInfo(request.requesterId);
+                        const requesterName = requester?.name || requester?.firstName || "Someone";
+                        return (
+                          <div key={request.id} className="p-3 border-b last:border-b-0">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-10 w-10 border border-border">
+                                <AvatarImage src={requester?.image || requester?.profileImageUrl || undefined} />
+                                <AvatarFallback>{requesterName[0]?.toUpperCase()}</AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-sm truncate">{requesterName}</p>
+                                <p className="text-xs text-muted-foreground">wants to connect</p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2 mt-2">
+                              <Button
+                                size="sm"
+                                className="flex-1 bg-gold text-primary hover:bg-gold/90"
+                                onClick={() => handleAcceptRequest(request.id, requesterName)}
+                                disabled={updateConnection.isPending}
+                                data-testid={`button-accept-${request.id}`}
+                              >
+                                <Check className="h-4 w-4 mr-1" />
+                                Accept
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1"
+                                onClick={() => handleRejectRequest(request.id, requesterName)}
+                                disabled={updateConnection.isPending}
+                                data-testid={`button-reject-${request.id}`}
+                              >
+                                <X className="h-4 w-4 mr-1" />
+                                Decline
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                
                 <Link href="/chat">
                   <Button variant="ghost" size="icon" className="text-foreground/80 hover:text-gold" data-testid="button-chat">
                     <MessageCircle className="h-5 w-5" />
