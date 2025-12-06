@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { useDiscoveryUsers, useCreateConnection, useConnections } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
-import { Search, Users } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Search, Users, SlidersHorizontal } from "lucide-react";
 
 export default function Discover() {
   const { user } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
   
   const { data: users = [], isLoading } = useDiscoveryUsers();
   
@@ -28,7 +32,17 @@ export default function Discover() {
     });
   };
 
-  const filteredUsers = users.filter(u => u.id !== user?.id);
+  const filteredUsers = users.filter(u => {
+    if (u.id === user?.id) return false;
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      const matchesName = u.name?.toLowerCase().includes(query);
+      const matchesLocation = u.location?.toLowerCase().includes(query);
+      const matchesInterests = u.interests?.some(i => i.toLowerCase().includes(query));
+      return matchesName || matchesLocation || matchesInterests;
+    }
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-background">
@@ -43,6 +57,23 @@ export default function Discover() {
             <h1 className="font-serif text-3xl font-bold text-primary">Discover</h1>
             <p className="text-muted-foreground">Find your perfect match</p>
           </div>
+        </div>
+
+        <div className="flex gap-3 mb-8">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by interest, name, or city..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+              data-testid="input-search"
+            />
+          </div>
+          <Button variant="outline" className="flex items-center gap-2" data-testid="button-filters">
+            <SlidersHorizontal className="h-4 w-4" />
+            Filters
+          </Button>
         </div>
 
         {isLoading ? (
