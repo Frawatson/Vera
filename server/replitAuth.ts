@@ -104,7 +104,7 @@ export async function setupAuth(app: Express) {
     const host = req.get("x-forwarded-host") || req.hostname;
     ensureStrategy(host);
     passport.authenticate(`replitauth:${host}`, {
-      prompt: "login consent",
+      prompt: "login",
       scope: ["openid", "email", "profile", "offline_access"],
     })(req, res, next);
   });
