@@ -1,11 +1,11 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle, Upload, Camera, Shield, Loader2, X, Image } from "lucide-react";
+import { CheckCircle, Upload, Camera, Shield, Loader2, X, Image, Video, VideoOff } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
@@ -34,7 +34,12 @@ export default function Verify() {
   
   const frontInputRef = useRef<HTMLInputElement>(null);
   const backInputRef = useRef<HTMLInputElement>(null);
-  const selfieInputRef = useRef<HTMLInputElement>(null);
+  
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const [formData, setFormData] = useState<VerificationData>({
     firstName: "",
@@ -47,8 +52,108 @@ export default function Verify() {
     signature: "",
   });
 
-  const uploadFile = async (file: File, type: 'front' | 'back' | 'selfie') => {
-    const setUploading = type === 'front' ? setUploadingFront : type === 'back' ? setUploadingBack : setUploadingSelfie;
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      
+      streamRef.current = stream;
+      
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      
+      setCameraActive(true);
+    } catch (error: any) {
+      console.error("Camera error:", error);
+      setCameraError(error.message || "Could not access camera. Please allow camera access.");
+      setCameraActive(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, [stopCamera]);
+
+  useEffect(() => {
+    if (step === 3 && !formData.selfieUrl) {
+      startCamera();
+    } else if (step !== 3) {
+      stopCamera();
+    }
+  }, [step, formData.selfieUrl, startCamera, stopCamera]);
+
+  const captureSelfie = async () => {
+    if (!videoRef.current || !canvasRef.current) return;
+    
+    setUploadingSelfie(true);
+    
+    try {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const context = canvas.getContext("2d");
+      
+      if (!context) throw new Error("Could not get canvas context");
+      
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0);
+      
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, "image/jpeg", 0.9);
+      });
+      
+      if (!blob) throw new Error("Could not capture image");
+      
+      const file = new File([blob], "selfie.jpg", { type: "image/jpeg" });
+      
+      const formDataUpload = new FormData();
+      formDataUpload.append("file", file);
+      
+      const response = await fetch("/api/photos/upload", {
+        method: "POST",
+        body: formDataUpload,
+        credentials: "include",
+      });
+      
+      if (!response.ok) throw new Error("Upload failed");
+      
+      const photo = await response.json();
+      setFormData(prev => ({ ...prev, selfieUrl: photo.url }));
+      
+      stopCamera();
+      
+      toast({
+        title: "Selfie Captured",
+        description: "Your live selfie has been captured successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Capture Failed",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingSelfie(false);
+    }
+  };
+
+  const uploadFile = async (file: File, type: 'front' | 'back') => {
+    const setUploading = type === 'front' ? setUploadingFront : setUploadingBack;
     setUploading(true);
 
     try {
@@ -69,15 +174,13 @@ export default function Verify() {
       
       if (type === 'front') {
         setFormData(prev => ({ ...prev, idFrontUrl: photo.url }));
-      } else if (type === 'back') {
-        setFormData(prev => ({ ...prev, idBackUrl: photo.url }));
       } else {
-        setFormData(prev => ({ ...prev, selfieUrl: photo.url }));
+        setFormData(prev => ({ ...prev, idBackUrl: photo.url }));
       }
 
       toast({
         title: "Upload Successful",
-        description: `Your ${type === 'front' ? 'ID front' : type === 'back' ? 'ID back' : 'selfie'} has been uploaded.`,
+        description: `Your ${type === 'front' ? 'ID front' : 'ID back'} has been uploaded.`,
       });
     } catch (error) {
       toast({
@@ -90,7 +193,7 @@ export default function Verify() {
     }
   };
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, type: 'front' | 'back' | 'selfie') => {
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, type: 'front' | 'back') => {
     const file = event.target.files?.[0];
     if (file) {
       if (!file.type.startsWith('image/')) {
@@ -122,7 +225,7 @@ export default function Verify() {
       if (backInputRef.current) backInputRef.current.value = '';
     } else {
       setFormData(prev => ({ ...prev, selfieUrl: null }));
-      if (selfieInputRef.current) selfieInputRef.current.value = '';
+      startCamera();
     }
   };
 
@@ -151,7 +254,7 @@ export default function Verify() {
     if (step === 3 && !canProceedStep3) {
       toast({
         title: "Missing Selfie",
-        description: "Please take or upload a selfie for verification.",
+        description: "Please capture a live selfie for verification.",
         variant: "destructive",
       });
       return;
@@ -177,6 +280,25 @@ export default function Verify() {
     setIsLoading(true);
     
     try {
+      const response = await fetch("/api/verification/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          dateOfBirth: formData.dateOfBirth,
+          ssnLast4: formData.ssnLast4,
+          idFrontUrl: formData.idFrontUrl,
+          idBackUrl: formData.idBackUrl,
+          selfieUrl: formData.selfieUrl,
+        }),
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        throw new Error("Verification submission failed");
+      }
+
       await fetch(`/api/users/${user?.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -187,11 +309,13 @@ export default function Verify() {
         credentials: "include",
       });
 
+      
       toast({
         title: "Verification Submitted",
-        description: "We are processing your application. You will be notified within 24 hours.",
+        description: "We are processing your verification. This may take a few moments.",
       });
-      setLocation("/");
+      
+      setLocation("/profile");
     } catch (error) {
       toast({
         title: "Submission Failed",
@@ -222,7 +346,7 @@ export default function Verify() {
     url: string | null; 
     uploading: boolean; 
     inputRef: React.RefObject<HTMLInputElement | null>;
-    type: 'front' | 'back' | 'selfie';
+    type: 'front' | 'back';
     testId: string;
   }) => (
     <div className="relative">
@@ -285,7 +409,6 @@ export default function Verify() {
       <main className="flex-grow py-12 flex items-center justify-center bg-secondary/20">
         <div className="container max-w-3xl px-4">
           
-          {/* Progress Steps */}
           <div className="mb-12">
             <div className="flex justify-between items-center relative">
               <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-border w-full -z-10" />
@@ -322,13 +445,13 @@ export default function Verify() {
                 <CardTitle className="font-serif text-3xl text-primary">
                   {step === 1 && "Let's Verify Your Identity"}
                   {step === 2 && "Upload Government ID"}
-                  {step === 3 && "Liveness Check"}
+                  {step === 3 && "Live Selfie Capture"}
                   {step === 4 && "Consent & Review"}
                 </CardTitle>
                 <CardDescription className="text-lg mt-2">
                   {step === 1 && "We need your official details to run our background checks."}
                   {step === 2 && "Please provide a clear photo of your driver's license or passport."}
-                  {step === 3 && "Upload a clear selfie to verify you match your ID."}
+                  {step === 3 && "Take a live selfie to verify you match your ID photo."}
                   {step === 4 && "Almost done! Please review your information and sign."}
                 </CardDescription>
               </CardHeader>
@@ -408,64 +531,71 @@ export default function Verify() {
 
                 {step === 3 && (
                   <div className="flex flex-col items-center py-8">
-                    <input
-                      type="file"
-                      ref={selfieInputRef}
-                      className="hidden"
-                      accept="image/*"
-                      capture="user"
-                      onChange={(e) => handleFileSelect(e, 'selfie')}
-                      data-testid="input-selfie"
-                    />
+                    <canvas ref={canvasRef} className="hidden" />
                     
                     {formData.selfieUrl ? (
                       <div className="text-center">
                         <div className="h-64 w-64 rounded-full bg-emerald-100 dark:bg-emerald-900/30 relative overflow-hidden mb-8 border-4 border-emerald-500 shadow-2xl flex items-center justify-center">
                           <CheckCircle className="h-24 w-24 text-emerald-500" />
                         </div>
-                        <p className="text-emerald-600 font-medium mb-4">Selfie uploaded successfully!</p>
+                        <p className="text-emerald-600 font-medium mb-4">Live selfie captured successfully!</p>
                         <Button 
                           variant="outline" 
                           onClick={() => clearUpload('selfie')}
                           data-testid="button-retake-selfie"
                         >
-                          Upload Different Photo
+                          Retake Selfie
+                        </Button>
+                      </div>
+                    ) : cameraError ? (
+                      <div className="text-center">
+                        <div className="h-64 w-64 rounded-full bg-red-100 dark:bg-red-900/30 relative overflow-hidden mb-8 border-4 border-red-500 shadow-2xl flex items-center justify-center">
+                          <VideoOff className="h-16 w-16 text-red-500" />
+                        </div>
+                        <p className="text-red-600 font-medium mb-4">{cameraError}</p>
+                        <Button 
+                          variant="outline" 
+                          onClick={startCamera}
+                          className="gap-2"
+                          data-testid="button-retry-camera"
+                        >
+                          <Video className="h-4 w-4" />
+                          Try Again
                         </Button>
                       </div>
                     ) : (
                       <>
                         <div 
-                          className="h-64 w-64 rounded-full bg-black relative overflow-hidden mb-8 border-4 border-gold shadow-2xl cursor-pointer hover:border-primary transition-colors"
-                          onClick={() => !uploadingSelfie && selfieInputRef.current?.click()}
-                          data-testid="zone-selfie"
+                          className="h-64 w-64 rounded-full bg-black relative overflow-hidden mb-8 border-4 border-gold shadow-2xl"
+                          data-testid="zone-selfie-camera"
                         >
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            {uploadingSelfie ? (
+                          <video 
+                            ref={videoRef}
+                            className="absolute inset-0 w-full h-full object-cover scale-x-[-1]"
+                            playsInline
+                            muted
+                          />
+                          {!cameraActive && (
+                            <div className="absolute inset-0 flex items-center justify-center">
                               <Loader2 className="h-16 w-16 text-white/50 animate-spin" />
-                            ) : (
-                              <Camera className="h-16 w-16 text-white/50" />
-                            )}
-                          </div>
-                          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white text-xs bg-black/50 px-3 py-1 rounded-full">
-                            {uploadingSelfie ? "Uploading..." : "Click to Upload"}
-                          </div>
+                            </div>
+                          )}
                         </div>
                         <p className="text-center max-w-md text-muted-foreground mb-6">
-                          Upload a clear photo of your face. Make sure your face is well-lit and fully visible.
+                          Position your face in the circle and click capture. Make sure your face is well-lit and fully visible.
                         </p>
                         <Button 
-                          variant="outline" 
-                          className="gap-2"
-                          onClick={() => selfieInputRef.current?.click()}
-                          disabled={uploadingSelfie}
-                          data-testid="button-upload-selfie"
+                          className="gap-2 bg-primary text-gold"
+                          onClick={captureSelfie}
+                          disabled={uploadingSelfie || !cameraActive}
+                          data-testid="button-capture-selfie"
                         >
                           {uploadingSelfie ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             <Camera className="h-4 w-4" />
                           )}
-                          {uploadingSelfie ? "Uploading..." : "Upload Selfie"}
+                          {uploadingSelfie ? "Capturing..." : "Capture Selfie"}
                         </Button>
                       </>
                     )}
@@ -513,8 +643,8 @@ export default function Verify() {
                         <span>{formData.dateOfBirth}</span>
                         <span className="text-muted-foreground">ID Documents:</span>
                         <span className="text-emerald-600">{formData.idFrontUrl && formData.idBackUrl ? "✓ Uploaded" : "Missing"}</span>
-                        <span className="text-muted-foreground">Selfie:</span>
-                        <span className="text-emerald-600">{formData.selfieUrl ? "✓ Uploaded" : "Missing"}</span>
+                        <span className="text-muted-foreground">Live Selfie:</span>
+                        <span className="text-emerald-600">{formData.selfieUrl ? "✓ Captured" : "Missing"}</span>
                       </div>
                     </div>
                     
@@ -561,7 +691,7 @@ export default function Verify() {
                     className="bg-gold text-primary font-bold hover:bg-gold/90 min-w-[140px]"
                     data-testid="button-submit"
                   >
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit Application"}
+                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit Verification"}
                   </Button>
                 )}
               </CardFooter>

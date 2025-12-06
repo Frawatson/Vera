@@ -183,3 +183,41 @@ export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions
 
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
+// Verification Requests Table
+export const verificationRequests = pgTable("verification_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  dateOfBirth: text("date_of_birth").notNull(),
+  ssnLast4: text("ssn_last_4"),
+  idFrontUrl: text("id_front_url").notNull(),
+  idBackUrl: text("id_back_url").notNull(),
+  selfieUrl: text("selfie_url").notNull(),
+  status: text("status").notNull().default("pending"), // pending, processing, approved, rejected
+  idVerificationPassed: boolean("id_verification_passed"),
+  faceMatchPassed: boolean("face_match_passed"),
+  extractedName: text("extracted_name"),
+  nameMatchScore: real("name_match_score"),
+  faceMatchScore: real("face_match_score"),
+  rejectionReason: text("rejection_reason"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertVerificationRequestSchema = createInsertSchema(verificationRequests).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+  idVerificationPassed: true,
+  faceMatchPassed: true,
+  extractedName: true,
+  nameMatchScore: true,
+  faceMatchScore: true,
+  rejectionReason: true,
+});
+
+export type InsertVerificationRequest = z.infer<typeof insertVerificationRequestSchema>;
+export type VerificationRequest = typeof verificationRequests.$inferSelect;

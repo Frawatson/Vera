@@ -1,5 +1,5 @@
 import { db } from './db';
-import { users, connections, messages, reviews, userPhotos, blockedUsers, userReports, pushSubscriptions, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto, type BlockedUser, type InsertBlockedUser, type UserReport, type InsertUserReport, type PushSubscription, type InsertPushSubscription } from '@shared/schema';
+import { users, connections, messages, reviews, userPhotos, blockedUsers, userReports, pushSubscriptions, verificationRequests, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto, type BlockedUser, type InsertBlockedUser, type UserReport, type InsertUserReport, type PushSubscription, type InsertPushSubscription, type VerificationRequest, type InsertVerificationRequest } from '@shared/schema';
 import { eq, and, or, sql, desc, asc, ne, notInArray } from 'drizzle-orm';
 
 export interface DiscoveryFilters {
@@ -62,6 +62,11 @@ export interface IStorage {
   savePushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription>;
   getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
   deletePushSubscription(endpoint: string): Promise<boolean>;
+  
+  createVerificationRequest(request: InsertVerificationRequest): Promise<VerificationRequest>;
+  getVerificationRequest(id: string): Promise<VerificationRequest | undefined>;
+  getUserVerificationRequests(userId: string): Promise<VerificationRequest[]>;
+  updateVerificationRequest(id: string, updates: Partial<VerificationRequest>): Promise<VerificationRequest | undefined>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -494,6 +499,30 @@ export class DrizzleStorage implements IStorage {
       .where(eq(pushSubscriptions.endpoint, endpoint))
       .returning();
     return result.length > 0;
+  }
+
+  async createVerificationRequest(request: InsertVerificationRequest): Promise<VerificationRequest> {
+    const result = await db.insert(verificationRequests).values(request).returning();
+    return result[0];
+  }
+
+  async getVerificationRequest(id: string): Promise<VerificationRequest | undefined> {
+    const result = await db.select().from(verificationRequests).where(eq(verificationRequests.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getUserVerificationRequests(userId: string): Promise<VerificationRequest[]> {
+    return await db.select().from(verificationRequests)
+      .where(eq(verificationRequests.userId, userId))
+      .orderBy(desc(verificationRequests.createdAt));
+  }
+
+  async updateVerificationRequest(id: string, updates: Partial<VerificationRequest>): Promise<VerificationRequest | undefined> {
+    const result = await db.update(verificationRequests)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(verificationRequests.id, id))
+      .returning();
+    return result[0];
   }
 }
 

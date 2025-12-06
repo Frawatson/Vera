@@ -93,4 +93,21 @@ export class ObjectStorageService {
     }
     return objectPath.slice("/objects/".length);
   }
+
+  async getObjectAsBuffer(objectName: string): Promise<Buffer | null> {
+    try {
+      if (!objectName) return null;
+      
+      const result = await client.downloadAsBytes(objectName);
+      if (!result.ok) {
+        console.error("Failed to download object:", result.error);
+        return null;
+      }
+      const value = result.value as unknown as ArrayBuffer | Uint8Array;
+      return Buffer.from(value);
+    } catch (error) {
+      console.error("Error getting object as buffer:", error);
+      return null;
+    }
+  }
 }

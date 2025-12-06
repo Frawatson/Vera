@@ -1,13 +1,14 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema, insertUserReportSchema, insertPushSubscriptionSchema } from "@shared/schema";
+import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema, insertUserReportSchema, insertPushSubscriptionSchema, insertVerificationRequestSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
 import { setupAuth, isAuthenticated } from "./customAuth";
 import { z } from "zod";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import multer from "multer";
 import { getVapidPublicKey, sendNewMessageNotification, sendConnectionRequestNotification, sendConnectionAcceptedNotification } from "./push";
+import { extractIdInfo, compareFaces, compareNames } from "./geminiVerification";
 
 const objectStorageService = new ObjectStorageService();
 const upload = multer({ 
@@ -634,6 +635,153 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to serve object" });
     }
   });
+
+  // Verification Routes
+
+  // Submit verification request
+  app.post("/api/verification/submit", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      if (!currentUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { firstName, lastName, dateOfBirth, ssnLast4, idFrontUrl, idBackUrl, selfieUrl } = req.body;
+
+      if (!firstName || !lastName || !dateOfBirth || !idFrontUrl || !idBackUrl || !selfieUrl) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+
+      const verificationRequest = await storage.createVerificationRequest({
+        userId: currentUserId,
+        firstName,
+        lastName,
+        dateOfBirth,
+        ssnLast4: ssnLast4 || null,
+        idFrontUrl,
+        idBackUrl,
+        selfieUrl,
+      });
+
+      // Update status to processing
+      await storage.updateVerificationRequest(verificationRequest.id, { status: "processing" });
+
+      // Process verification asynchronously
+      processVerification(verificationRequest.id, currentUserId, firstName, lastName, idFrontUrl, selfieUrl);
+
+      res.status(201).json({ 
+        success: true, 
+        requestId: verificationRequest.id,
+        message: "Verification submitted and processing" 
+      });
+    } catch (error: any) {
+      console.error("Error submitting verification:", error);
+      res.status(500).json({ error: "Failed to submit verification" });
+    }
+  });
+
+  // Get verification status
+  app.get("/api/verification/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      if (!currentUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const requests = await storage.getUserVerificationRequests(currentUserId);
+      const latestRequest = requests[0];
+
+      if (!latestRequest) {
+        return res.json({ status: "none", verified: false });
+      }
+
+      res.json({
+        status: latestRequest.status,
+        verified: latestRequest.status === "approved",
+        idVerificationPassed: latestRequest.idVerificationPassed,
+        faceMatchPassed: latestRequest.faceMatchPassed,
+        rejectionReason: latestRequest.rejectionReason,
+        createdAt: latestRequest.createdAt,
+      });
+    } catch (error) {
+      console.error("Error fetching verification status:", error);
+      res.status(500).json({ error: "Failed to fetch verification status" });
+    }
+  });
+
+  // Helper function to process verification
+  async function processVerification(
+    requestId: string,
+    userId: string,
+    formFirstName: string,
+    formLastName: string,
+    idFrontUrl: string,
+    selfieUrl: string
+  ) {
+    try {
+      // Fetch the ID image from object storage
+      const idImageBuffer = await objectStorageService.getObjectAsBuffer(
+        objectStorageService.getObjectNameFromPath(idFrontUrl) || ""
+      );
+      
+      const selfieBuffer = await objectStorageService.getObjectAsBuffer(
+        objectStorageService.getObjectNameFromPath(selfieUrl) || ""
+      );
+
+      if (!idImageBuffer || !selfieBuffer) {
+        await storage.updateVerificationRequest(requestId, {
+          status: "rejected",
+          rejectionReason: "Could not retrieve uploaded images",
+        });
+        return;
+      }
+
+      const idBase64 = idImageBuffer.toString("base64");
+      const selfieBase64 = selfieBuffer.toString("base64");
+
+      // Step 1: Extract info from ID
+      const idResult = await extractIdInfo(idBase64, "image/jpeg");
+      
+      // Step 2: Compare names
+      const formFullName = `${formFirstName} ${formLastName}`;
+      const nameComparison = compareNames(formFullName, idResult.extractedName);
+
+      // Step 3: Compare faces
+      const faceResult = await compareFaces(idBase64, "image/jpeg", selfieBase64, "image/jpeg");
+
+      const idVerificationPassed = idResult.success && nameComparison.match;
+      const faceMatchPassed = faceResult.success && faceResult.match && faceResult.confidence >= 0.6;
+
+      const overallPassed = idVerificationPassed && faceMatchPassed;
+
+      // Update the verification request
+      await storage.updateVerificationRequest(requestId, {
+        status: overallPassed ? "approved" : "rejected",
+        idVerificationPassed,
+        faceMatchPassed,
+        extractedName: idResult.extractedName,
+        nameMatchScore: nameComparison.similarity,
+        faceMatchScore: faceResult.confidence,
+        rejectionReason: overallPassed ? null : 
+          !idVerificationPassed ? "Name on ID does not match provided name" :
+          !faceMatchPassed ? "Selfie does not match ID photo" : null,
+      });
+
+      // If approved, update user as verified
+      if (overallPassed) {
+        await storage.updateUser(userId, { 
+          verified: true,
+          badges: ["verified"],
+        });
+      }
+    } catch (error) {
+      console.error("Error processing verification:", error);
+      await storage.updateVerificationRequest(requestId, {
+        status: "rejected",
+        rejectionReason: "Verification processing failed. Please try again.",
+      });
+    }
+  }
 
   return httpServer;
 }
