@@ -1,6 +1,7 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, Crown, X } from "lucide-react";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 interface MembershipModalProps {
   isOpen: boolean;
@@ -10,7 +11,10 @@ interface MembershipModalProps {
 export function MembershipModal({ isOpen, onClose }: MembershipModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] bg-background p-0 overflow-hidden gap-0 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[800px] bg-background p-0 overflow-hidden gap-0 max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
+        <VisuallyHidden>
+          <DialogTitle>Vera Premier Membership</DialogTitle>
+        </VisuallyHidden>
         <button
           onClick={onClose}
           className="absolute right-3 top-3 z-50 rounded-full bg-white/20 p-2 text-white hover:bg-white/30 transition-colors md:hidden"
