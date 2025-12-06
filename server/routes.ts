@@ -47,6 +47,7 @@ export async function registerRoutes(
         currentUserId: currentUser.id,
         currentUserLocation: currentUser.location,
         currentUserInterests: currentUser.interests || [],
+        currentUserGenderPreference: currentUser.genderPreference,
         minAge: minAge ? parseInt(minAge as string) : undefined,
         maxAge: maxAge ? parseInt(maxAge as string) : undefined,
       });

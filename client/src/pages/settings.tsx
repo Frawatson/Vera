@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
@@ -54,6 +55,8 @@ export default function SettingsPage() {
   const [formData, setFormData] = useState({
     name: "",
     age: "",
+    gender: "",
+    genderPreference: "",
     location: "",
     bio: "",
     interests: [] as string[],
@@ -73,6 +76,8 @@ export default function SettingsPage() {
       setFormData({
         name: user.name || "",
         age: user.age?.toString() || "",
+        gender: user.gender || "",
+        genderPreference: user.genderPreference || "",
         location: user.location || "",
         bio: user.bio || "",
         interests: user.interests || [],
@@ -123,6 +128,8 @@ export default function SettingsPage() {
       await apiRequest("PATCH", `/api/users/${user.id}`, {
         name: formData.name,
         age: parseInt(formData.age),
+        gender: formData.gender || null,
+        genderPreference: formData.genderPreference || null,
         location: formData.location,
         bio: formData.bio,
         interests: formData.interests,
@@ -416,6 +423,36 @@ export default function SettingsPage() {
                       className="mt-1"
                       data-testid="input-settings-age"
                     />
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="gender">I am</Label>
+                    <Select value={formData.gender} onValueChange={(value) => updateField("gender", value)}>
+                      <SelectTrigger className="mt-1" data-testid="select-gender">
+                        <SelectValue placeholder="Select your gender" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="non-binary">Non-binary</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="genderPreference">Looking for</Label>
+                    <Select value={formData.genderPreference} onValueChange={(value) => updateField("genderPreference", value)}>
+                      <SelectTrigger className="mt-1" data-testid="select-gender-preference">
+                        <SelectValue placeholder="Select preference" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="men">Men</SelectItem>
+                        <SelectItem value="women">Women</SelectItem>
+                        <SelectItem value="everyone">Everyone</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
                 

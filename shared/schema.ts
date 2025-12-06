@@ -23,6 +23,8 @@ export const users = pgTable("users", {
   profileImageUrl: text("profile_image_url"),
   name: text("name"),
   age: integer("age"),
+  gender: text("gender"),
+  genderPreference: text("gender_preference"),
   location: text("location"),
   bio: text("bio"),
   image: text("image"),

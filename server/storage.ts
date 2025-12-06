@@ -6,6 +6,7 @@ export interface DiscoveryFilters {
   currentUserId: string;
   currentUserLocation?: string | null;
   currentUserInterests?: string[];
+  currentUserGenderPreference?: string | null;
   minAge?: number;
   maxAge?: number;
 }
@@ -175,6 +176,13 @@ export class DrizzleStorage implements IStorage {
         // Apply age filters
         if (filters.minAge && user.age && user.age < filters.minAge) return false;
         if (filters.maxAge && user.age && user.age > filters.maxAge) return false;
+        
+        // Apply gender preference filter
+        if (filters.currentUserGenderPreference && filters.currentUserGenderPreference !== 'everyone') {
+          if (!user.gender) return false;
+          if (filters.currentUserGenderPreference === 'men' && user.gender !== 'male') return false;
+          if (filters.currentUserGenderPreference === 'women' && user.gender !== 'female') return false;
+        }
         return true;
       })
       .map(user => {
