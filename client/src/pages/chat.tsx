@@ -30,6 +30,7 @@ import { format } from "date-fns";
 export default function Chat() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState("");
+  const [mobileBackPressed, setMobileBackPressed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -53,12 +54,28 @@ export default function Chat() {
     return allUsers.filter(user => connectedUserIds.includes(user.id));
   }, [allUsers, connectedUserIds]);
   
-  // Auto-select first connected user
+  // Auto-select first connected user (only on desktop, not when mobile back was pressed)
   useEffect(() => {
-    if (!selectedUserId && connectedUsers.length > 0) {
-      setSelectedUserId(connectedUsers[0].id);
+    if (!selectedUserId && connectedUsers.length > 0 && !mobileBackPressed) {
+      // Only auto-select on larger screens
+      const isDesktop = window.innerWidth >= 768;
+      if (isDesktop) {
+        setSelectedUserId(connectedUsers[0].id);
+      }
     }
-  }, [connectedUsers, selectedUserId]);
+  }, [connectedUsers, selectedUserId, mobileBackPressed]);
+  
+  // Handle back button on mobile
+  const handleMobileBack = () => {
+    setMobileBackPressed(true);
+    setSelectedUserId(null);
+  };
+  
+  // Reset mobileBackPressed when a user is selected
+  const handleSelectUser = (userId: string) => {
+    setMobileBackPressed(false);
+    setSelectedUserId(userId);
+  };
   
   // Fetch messages for selected conversation
   const { data: messages = [] } = useConversation(currentUserId, selectedUserId || undefined);
@@ -146,7 +163,7 @@ export default function Chat() {
                     return (
                       <button
                         key={user.id}
-                        onClick={() => setSelectedUserId(user.id)}
+                        onClick={() => handleSelectUser(user.id)}
                         className={`flex items-center gap-3 p-4 hover:bg-secondary/50 transition-colors text-left border-b border-border/50 ${
                           selectedUserId === user.id ? "bg-secondary/80" : ""
                         }`}
@@ -195,7 +212,7 @@ export default function Chat() {
                     variant="ghost" 
                     size="icon" 
                     className="md:hidden text-muted-foreground hover:text-primary"
-                    onClick={() => setSelectedUserId(null)}
+                    onClick={handleMobileBack}
                     data-testid="button-back-to-conversations"
                   >
                     <ArrowLeft className="h-5 w-5" />
