@@ -4,8 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Slider } from "@/components/ui/slider";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { Star, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateReview, useUser } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/current-user";
@@ -16,6 +15,41 @@ interface ReviewModalProps {
   userId: string;
 }
 
+function StarRating({ value, onChange }: { value: number; onChange: (val: number) => void }) {
+  const [hoverValue, setHoverValue] = useState(0);
+  
+  return (
+    <div className="flex gap-1" role="group" aria-label="Safety rating" data-testid="star-rating">
+      {[1, 2, 3, 4, 5].map((star) => {
+        const isSelected = (hoverValue || value) >= star;
+        return (
+          <button
+            key={star}
+            type="button"
+            className="p-1 transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 rounded"
+            onClick={() => onChange(star)}
+            onMouseEnter={() => setHoverValue(star)}
+            onMouseLeave={() => setHoverValue(0)}
+            aria-label={`Rate ${star} out of 5 stars`}
+            aria-pressed={value === star}
+            data-testid={`star-${star}`}
+          >
+            <Star
+              className={`h-8 w-8 transition-colors ${
+                isSelected
+                  ? "text-gold"
+                  : "text-muted-foreground"
+              }`}
+              fill={isSelected ? "currentColor" : "none"}
+              strokeWidth={isSelected ? 0 : 1.5}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
   const { toast } = useToast();
   const [step, setStep] = useState(1);
@@ -24,7 +58,7 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
   const [behaviorComments, setBehaviorComments] = useState("");
   
   const { data: reviewedUser } = useUser(userId);
-  const createReview = useCreateReview();
+  const createReview = useCreateReview(userId);
   const currentUserId = getCurrentUserId();
 
   const handleSubmit = () => {
@@ -41,7 +75,6 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
           toast({
             title: "Review Submitted",
             description: "Thank you for helping keep our community safe.",
-            duration: 3000,
           });
           onClose();
           setStep(1);
@@ -54,11 +87,21 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
             variant: "destructive",
             title: "Error",
             description: "Failed to submit review. Please try again.",
-            duration: 3000,
           });
         },
       }
     );
+  };
+
+  const getSafetyLabel = (rating: number) => {
+    switch (rating) {
+      case 1: return "Very Unsafe";
+      case 2: return "Somewhat Unsafe";
+      case 3: return "Neutral";
+      case 4: return "Safe";
+      case 5: return "Very Safe";
+      default: return "";
+    }
   };
 
   return (
@@ -77,15 +120,15 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
               <Label className="text-base font-semibold">Did they look like their profile?</Label>
               <RadioGroup value={profileAccuracy} onValueChange={setProfileAccuracy}>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="yes" id="r1" />
+                  <RadioGroupItem value="yes" id="r1" data-testid="radio-profile-yes" />
                   <Label htmlFor="r1">Yes, exactly</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="somewhat" id="r2" />
+                  <RadioGroupItem value="somewhat" id="r2" data-testid="radio-profile-somewhat" />
                   <Label htmlFor="r2">Somewhat</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="no" id="r3" />
+                  <RadioGroupItem value="no" id="r3" data-testid="radio-profile-no" />
                   <Label htmlFor="r3">No, they were different</Label>
                 </div>
               </RadioGroup>
@@ -93,23 +136,15 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
 
             <div className="space-y-4">
               <Label className="text-base font-semibold">How safe did you feel?</Label>
-              <div className="flex items-center gap-4">
-                <ShieldAlert className="h-5 w-5 text-destructive" />
-                <Slider 
-                  defaultValue={[5]} 
-                  max={5} 
-                  step={1} 
-                  className="flex-1" 
-                  onValueChange={(vals) => setSafetyRating(vals[0])}
-                />
-                <ShieldCheck className="h-5 w-5 text-emerald-500" />
+              <div className="flex flex-col items-center gap-2">
+                <StarRating value={safetyRating} onChange={setSafetyRating} />
+                <p className="text-sm font-medium text-muted-foreground">
+                  {getSafetyLabel(safetyRating)}
+                </p>
               </div>
-              <p className="text-center text-sm font-medium text-muted-foreground">
-                {safetyRating === 5 ? "Completely Safe" : safetyRating === 1 ? "Unsafe" : "Moderate"}
-              </p>
             </div>
 
-            <Button onClick={() => setStep(2)} className="w-full bg-primary text-white hover:bg-primary/90">Next</Button>
+            <Button onClick={() => setStep(2)} className="w-full bg-primary text-white hover:bg-primary/90" data-testid="button-next">Next</Button>
           </div>
         )}
 
@@ -122,6 +157,7 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
                 className="h-32"
                 value={behaviorComments}
                 onChange={(e) => setBehaviorComments(e.target.value)}
+                data-testid="textarea-comments"
               />
             </div>
             
@@ -131,8 +167,8 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => setStep(1)}>Back</Button>
-              <Button onClick={handleSubmit} className="bg-gold text-primary font-bold hover:bg-gold/90">Submit Review</Button>
+              <Button variant="outline" onClick={() => setStep(1)} data-testid="button-back">Back</Button>
+              <Button onClick={handleSubmit} className="bg-gold text-primary font-bold hover:bg-gold/90" data-testid="button-submit-review">Submit Review</Button>
             </DialogFooter>
           </div>
         )}

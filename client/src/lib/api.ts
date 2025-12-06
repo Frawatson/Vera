@@ -169,7 +169,7 @@ export function useReviews(userId: string | undefined) {
   });
 }
 
-export function useCreateReview() {
+export function useCreateReview(reviewedUserId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -177,8 +177,10 @@ export function useCreateReview() {
       const res = await apiRequest("POST", "/api/reviews", data);
       return await res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
+    onSuccess: (_, variables) => {
+      const userId = reviewedUserId || variables.reviewedId;
+      queryClient.invalidateQueries({ queryKey: [`/api/reviews/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
     },
   });
