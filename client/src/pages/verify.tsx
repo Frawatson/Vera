@@ -124,7 +124,7 @@ export default function Verify() {
       const formDataUpload = new FormData();
       formDataUpload.append("file", file);
       
-      const response = await fetch("/api/photos/upload", {
+      const response = await fetch("/api/verification/upload", {
         method: "POST",
         body: formDataUpload,
         credentials: "include",
@@ -132,8 +132,8 @@ export default function Verify() {
       
       if (!response.ok) throw new Error("Upload failed");
       
-      const photo = await response.json();
-      setFormData(prev => ({ ...prev, selfieUrl: photo.url }));
+      const data = await response.json();
+      setFormData(prev => ({ ...prev, selfieUrl: data.url }));
       
       stopCamera();
       
@@ -160,7 +160,7 @@ export default function Verify() {
       const formDataUpload = new FormData();
       formDataUpload.append("file", file);
 
-      const response = await fetch("/api/photos/upload", {
+      const response = await fetch("/api/verification/upload", {
         method: "POST",
         body: formDataUpload,
         credentials: "include",
@@ -170,12 +170,12 @@ export default function Verify() {
         throw new Error("Upload failed");
       }
 
-      const photo = await response.json();
+      const data = await response.json();
       
       if (type === 'front') {
-        setFormData(prev => ({ ...prev, idFrontUrl: photo.url }));
+        setFormData(prev => ({ ...prev, idFrontUrl: data.url }));
       } else {
-        setFormData(prev => ({ ...prev, idBackUrl: photo.url }));
+        setFormData(prev => ({ ...prev, idBackUrl: data.url }));
       }
 
       toast({

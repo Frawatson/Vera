@@ -638,6 +638,27 @@ export async function registerRoutes(
 
   // Verification Routes
 
+  // Upload photo for verification only (does NOT add to user profile photos)
+  app.post("/api/verification/upload", isAuthenticated, upload.single("file"), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+      
+      // Upload to object storage but DON'T add to user photos
+      const objectPath = await objectStorageService.uploadFromBuffer(
+        req.file.buffer,
+        req.file.mimetype
+      );
+      
+      // Return just the URL, not a photo record
+      res.status(201).json({ url: objectPath });
+    } catch (error) {
+      console.error("Error uploading verification photo:", error);
+      res.status(500).json({ error: "Failed to upload photo" });
+    }
+  });
+
   // Submit verification request
   app.post("/api/verification/submit", isAuthenticated, async (req: any, res) => {
     try {
@@ -718,17 +739,18 @@ export async function registerRoutes(
     idFrontUrl: string,
     selfieUrl: string
   ) {
+    console.log(`[Verification] Starting processing for request ${requestId}, user ${userId}`);
     try {
       // Fetch the ID image from object storage
-      const idImageBuffer = await objectStorageService.getObjectAsBuffer(
-        objectStorageService.getObjectNameFromPath(idFrontUrl) || ""
-      );
+      const idObjectName = objectStorageService.getObjectNameFromPath(idFrontUrl) || "";
+      const selfieObjectName = objectStorageService.getObjectNameFromPath(selfieUrl) || "";
+      console.log(`[Verification] Fetching images: ID=${idObjectName}, Selfie=${selfieObjectName}`);
       
-      const selfieBuffer = await objectStorageService.getObjectAsBuffer(
-        objectStorageService.getObjectNameFromPath(selfieUrl) || ""
-      );
+      const idImageBuffer = await objectStorageService.getObjectAsBuffer(idObjectName);
+      const selfieBuffer = await objectStorageService.getObjectAsBuffer(selfieObjectName);
 
       if (!idImageBuffer || !selfieBuffer) {
+        console.log(`[Verification] Failed to retrieve images - ID: ${!!idImageBuffer}, Selfie: ${!!selfieBuffer}`);
         await storage.updateVerificationRequest(requestId, {
           status: "rejected",
           rejectionReason: "Could not retrieve uploaded images",
@@ -736,14 +758,18 @@ export async function registerRoutes(
         return;
       }
 
+      console.log(`[Verification] Images retrieved successfully. ID size: ${idImageBuffer.length}, Selfie size: ${selfieBuffer.length}`);
       const idBase64 = idImageBuffer.toString("base64");
       const selfieBase64 = selfieBuffer.toString("base64");
 
       // Step 1: Extract info from ID and validate it's a real ID document
+      console.log(`[Verification] Step 1: Calling Gemini to extract ID info...`);
       const idResult = await extractIdInfo(idBase64, "image/jpeg");
+      console.log(`[Verification] ID extraction result:`, JSON.stringify(idResult, null, 2));
       
       // Check if the uploaded image is actually a valid ID
       if (!idResult.isValidId) {
+        console.log(`[Verification] REJECTED: Not a valid ID document. Error: ${idResult.error}`);
         await storage.updateVerificationRequest(requestId, {
           status: "rejected",
           idVerificationPassed: false,
@@ -756,14 +782,18 @@ export async function registerRoutes(
       // Step 2: Compare names
       const formFullName = `${formFirstName} ${formLastName}`;
       const nameComparison = compareNames(formFullName, idResult.extractedName);
+      console.log(`[Verification] Step 2: Name comparison - Form: "${formFullName}", Extracted: "${idResult.extractedName}", Match: ${nameComparison.match}, Similarity: ${nameComparison.similarity}`);
 
       // Step 3: Compare faces
+      console.log(`[Verification] Step 3: Calling Gemini to compare faces...`);
       const faceResult = await compareFaces(idBase64, "image/jpeg", selfieBase64, "image/jpeg");
+      console.log(`[Verification] Face comparison result:`, JSON.stringify(faceResult, null, 2));
 
       const idVerificationPassed = idResult.success && idResult.isValidId && nameComparison.match;
       const faceMatchPassed = faceResult.success && faceResult.match && faceResult.confidence >= 0.6;
 
       const overallPassed = idVerificationPassed && faceMatchPassed;
+      console.log(`[Verification] Results: idVerificationPassed=${idVerificationPassed}, faceMatchPassed=${faceMatchPassed}, overallPassed=${overallPassed}`);
 
       // Update the verification request
       await storage.updateVerificationRequest(requestId, {
@@ -780,13 +810,16 @@ export async function registerRoutes(
 
       // If approved, update user as verified
       if (overallPassed) {
+        console.log(`[Verification] APPROVED: Updating user ${userId} as verified`);
         await storage.updateUser(userId, { 
           verified: true,
-          badges: ["verified"],
+          badges: ["Identity Verified"],
         });
+      } else {
+        console.log(`[Verification] REJECTED: Verification failed`);
       }
     } catch (error) {
-      console.error("Error processing verification:", error);
+      console.error("[Verification] Error processing verification:", error);
       await storage.updateVerificationRequest(requestId, {
         status: "rejected",
         rejectionReason: "Verification processing failed. Please try again.",
