@@ -152,14 +152,16 @@ export default function Onboarding() {
         image: formData.image || null,
       });
       
-      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
       
       toast({
         title: "Welcome to Vera!",
         description: "Your profile is ready. Start discovering verified singles.",
       });
       
-      setLocation("/discover");
+      setTimeout(() => {
+        setLocation("/discover");
+      }, 100);
     } catch (error) {
       toast({
         variant: "destructive",
