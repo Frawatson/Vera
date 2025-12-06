@@ -40,7 +40,7 @@ export function MembershipModal({ isOpen, onClose }: MembershipModalProps) {
                   <div className="h-6 w-6 rounded-full bg-gold/20 flex items-center justify-center">
                     <Check className="h-3 w-3 text-gold" />
                   </div>
-                  <span className="font-medium">Unlimited Daily Matches</span>
+                  <span className="font-medium">Unlimited Daily Connections</span>
                 </li>
                 <li className="flex items-center gap-3">
                   <div className="h-6 w-6 rounded-full bg-gold/20 flex items-center justify-center">
@@ -78,7 +78,7 @@ export function MembershipModal({ isOpen, onClose }: MembershipModalProps) {
                 </div>
                 <h3 className="font-bold text-lg text-center mb-2">Quarterly Membership</h3>
                 <div className="text-center mb-4">
-                  <span className="text-4xl font-serif font-bold">$49</span>
+                  <span className="text-4xl font-serif font-bold">$17</span>
                   <span className="text-muted-foreground">/mo</span>
                 </div>
                 <Button className="w-full bg-gold text-primary hover:bg-gold/90 font-bold">Select Plan</Button>
@@ -87,7 +87,7 @@ export function MembershipModal({ isOpen, onClose }: MembershipModalProps) {
               <div className="rounded-xl border border-border p-6 hover:border-primary/30 transition-colors">
                 <h3 className="font-bold text-lg text-center mb-2">Monthly Membership</h3>
                 <div className="text-center mb-4">
-                  <span className="text-4xl font-serif font-bold">$69</span>
+                  <span className="text-4xl font-serif font-bold">$24</span>
                   <span className="text-muted-foreground">/mo</span>
                 </div>
                 <Button variant="outline" className="w-full">Select Plan</Button>
@@ -99,7 +99,7 @@ export function MembershipModal({ isOpen, onClose }: MembershipModalProps) {
                    Continue with limited free account
                  </Button>
                  <p className="text-xs text-muted-foreground mt-2">
-                   (Limited to 3 swipes/day)
+                   (Limited to 5 connections/day)
                  </p>
               </div>
             </div>
