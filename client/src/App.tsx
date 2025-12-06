@@ -11,6 +11,8 @@ import Verify from "@/pages/verify";
 import Chat from "@/pages/chat";
 import Onboarding from "@/pages/onboarding";
 import Settings from "@/pages/settings";
+import Login from "@/pages/login";
+import Signup from "@/pages/signup";
 import NotFound from "@/pages/not-found";
 
 function isProfileComplete(user: any): boolean {
@@ -32,6 +34,8 @@ function Router() {
     return (
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/login" component={Login} />
+        <Route path="/signup" component={Signup} />
         <Route component={Home} />
       </Switch>
     );

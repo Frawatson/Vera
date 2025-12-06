@@ -16,7 +16,8 @@ export const sessions = pgTable(
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: text("email").unique(),
+  email: text("email").unique().notNull(),
+  password: text("password"),
   firstName: text("first_name"),
   lastName: text("last_name"),
   profileImageUrl: text("profile_image_url"),
@@ -44,10 +45,10 @@ export const insertUserSchema = createInsertSchema(users).omit({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
-// UpsertUser type for Replit Auth (only auth-related fields)
+// UpsertUser type for auth (only auth-related fields)
 export type UpsertUser = {
   id: string;
-  email?: string | null;
+  email: string;
   firstName?: string | null;
   lastName?: string | null;
   profileImageUrl?: string | null;

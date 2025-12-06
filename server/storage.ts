@@ -39,9 +39,9 @@ export class DrizzleStorage implements IStorage {
         target: users.id,
         set: {
           email: userData.email,
-          firstName: userData.firstName,
-          lastName: userData.lastName,
-          profileImageUrl: userData.profileImageUrl,
+          firstName: userData.firstName ?? undefined,
+          lastName: userData.lastName ?? undefined,
+          profileImageUrl: userData.profileImageUrl ?? undefined,
           updatedAt: new Date(),
         },
       })

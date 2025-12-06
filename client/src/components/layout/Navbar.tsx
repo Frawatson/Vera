@@ -153,14 +153,26 @@ export function Navbar() {
                 </DropdownMenu>
               </>
             ) : (
-              <Button 
-                variant="default" 
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={() => window.location.href = "/api/login"}
-                data-testid="button-sign-in"
-              >
-                Sign In
-              </Button>
+              <div className="flex items-center gap-2">
+                <Link href="/login">
+                  <Button 
+                    variant="outline" 
+                    className="border-primary text-primary hover:bg-primary hover:text-white"
+                    data-testid="button-sign-in"
+                  >
+                    Sign In
+                  </Button>
+                </Link>
+                <Link href="/signup">
+                  <Button 
+                    variant="default" 
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
+                    data-testid="button-sign-up"
+                  >
+                    Get Started
+                  </Button>
+                </Link>
+              </div>
             )}
           </div>
 
@@ -254,16 +266,33 @@ export function Navbar() {
                 )}
                 
                 {!isAuthenticated && (
-                  <Button 
-                    className="w-full bg-primary text-primary-foreground"
-                    onClick={() => {
-                      setIsOpen(false);
-                      window.location.href = "/api/login";
-                    }}
-                    data-testid="button-mobile-sign-in"
-                  >
-                    Sign In
-                  </Button>
+                  <div className="space-y-3">
+                    <Link 
+                      href="/login"
+                      onClick={() => setIsOpen(false)}
+                      className="block"
+                    >
+                      <Button 
+                        variant="outline"
+                        className="w-full border-primary text-primary"
+                        data-testid="button-mobile-sign-in"
+                      >
+                        Sign In
+                      </Button>
+                    </Link>
+                    <Link 
+                      href="/signup"
+                      onClick={() => setIsOpen(false)}
+                      className="block"
+                    >
+                      <Button 
+                        className="w-full bg-primary text-primary-foreground"
+                        data-testid="button-mobile-sign-up"
+                      >
+                        Get Started
+                      </Button>
+                    </Link>
+                  </div>
                 )}
               </div>
             </SheetContent>
