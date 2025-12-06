@@ -96,12 +96,18 @@ export default function SettingsPage() {
   }, []);
 
   const handlePushToggle = async (enabled: boolean) => {
-    if (!pushSupported) return;
+    console.log('Push toggle clicked, enabled:', enabled, 'pushSupported:', pushSupported);
+    if (!pushSupported) {
+      console.log('Push not supported, returning');
+      return;
+    }
     
     setPushLoading(true);
     try {
       if (enabled) {
+        console.log('Requesting notification permission...');
         const permission = await requestNotificationPermission();
+        console.log('Permission result:', permission);
         if (permission !== 'granted') {
           toast({ 
             variant: "destructive", 
@@ -112,7 +118,9 @@ export default function SettingsPage() {
           return;
         }
         
+        console.log('Subscribing to push...');
         const subscription = await subscribeToPush();
+        console.log('Subscription result:', subscription);
         if (subscription) {
           setPreferences(prev => ({ ...prev, pushNotifications: true }));
           toast({ title: "Push Notifications Enabled", description: "You'll receive instant alerts." });
@@ -120,6 +128,7 @@ export default function SettingsPage() {
           toast({ variant: "destructive", title: "Error", description: "Failed to enable push notifications." });
         }
       } else {
+        console.log('Unsubscribing from push...');
         await unsubscribeFromPush();
         setPreferences(prev => ({ ...prev, pushNotifications: false }));
         toast({ title: "Push Notifications Disabled", description: "You won't receive push alerts." });

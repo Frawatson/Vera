@@ -34,6 +34,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 
   try {
     const registration = await navigator.serviceWorker.register(SW_PATH);
+    console.log('Service worker registered successfully:', registration.scope);
     return registration;
   } catch (error) {
     console.error('Service worker registration failed:', error);
@@ -42,22 +43,32 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 }
 
 export async function subscribeToPush(): Promise<PushSubscription | null> {
+  console.log('Starting push subscription...');
+  
   const publicKey = await getVapidPublicKey();
   if (!publicKey) {
     console.error('VAPID public key not available');
     return null;
   }
+  console.log('Got VAPID public key');
 
   const registration = await registerServiceWorker();
-  if (!registration) return null;
+  if (!registration) {
+    console.error('Service worker registration failed');
+    return null;
+  }
+  console.log('Service worker registered');
 
   try {
+    console.log('Subscribing to push manager...');
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey),
     });
+    console.log('Push subscription created:', subscription.endpoint);
 
     // Send subscription to server
+    console.log('Sending subscription to server...');
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -66,9 +77,12 @@ export async function subscribeToPush(): Promise<PushSubscription | null> {
     });
 
     if (!res.ok) {
+      const errorText = await res.text();
+      console.error('Server rejected subscription:', errorText);
       throw new Error('Failed to save subscription on server');
     }
 
+    console.log('Push subscription saved on server');
     return subscription;
   } catch (error) {
     console.error('Push subscription failed:', error);
