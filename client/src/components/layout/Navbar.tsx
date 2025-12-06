@@ -285,12 +285,79 @@ export function Navbar() {
           </div>
 
           {/* Mobile Nav */}
-          <Sheet open={isOpen} onOpenChange={setIsOpen}>
-            <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon" data-testid="button-mobile-menu">
-                <Menu className="h-6 w-6" />
-              </Button>
-            </SheetTrigger>
+          <div className="flex items-center gap-2 md:hidden">
+            {isAuthenticated && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="text-foreground/80 hover:text-gold relative" data-testid="button-mobile-notifications">
+                    <Bell className="h-5 w-5" />
+                    {pendingRequests.length > 0 && (
+                      <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-gold text-primary text-[10px] font-bold flex items-center justify-center">
+                        {pendingRequests.length}
+                      </span>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                  <DropdownMenuLabel>Connection Requests</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {pendingRequests.length === 0 ? (
+                    <div className="p-4 text-center text-muted-foreground text-sm">
+                      No pending requests
+                    </div>
+                  ) : (
+                    pendingRequests.map((request) => {
+                      const requester = getRequesterInfo(request.requesterId);
+                      const requesterName = requester?.name || requester?.firstName || "Someone";
+                      return (
+                        <div key={request.id} className="p-3 border-b last:border-b-0">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-10 w-10 border border-border">
+                              <AvatarImage src={requester?.image || requester?.profileImageUrl || undefined} />
+                              <AvatarFallback>{requesterName[0]?.toUpperCase()}</AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm truncate">{requesterName}</p>
+                              <p className="text-xs text-muted-foreground">wants to connect</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-2 mt-2">
+                            <Button
+                              size="sm"
+                              className="flex-1 bg-gold text-primary hover:bg-gold/90"
+                              onClick={() => handleAcceptRequest(request.id, requesterName)}
+                              disabled={updateConnection.isPending}
+                              data-testid={`button-mobile-accept-${request.id}`}
+                            >
+                              <Check className="h-4 w-4 mr-1" />
+                              Accept
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={() => handleRejectRequest(request.id, requesterName)}
+                              disabled={updateConnection.isPending}
+                              data-testid={`button-mobile-reject-${request.id}`}
+                            >
+                              <X className="h-4 w-4 mr-1" />
+                              Decline
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            
+            <Sheet open={isOpen} onOpenChange={setIsOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid="button-mobile-menu">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </SheetTrigger>
             <SheetContent side="right" className="w-[300px] sm:w-[400px]">
               <VisuallyHidden>
                 <SheetTitle>Navigation Menu</SheetTitle>
@@ -404,7 +471,8 @@ export function Navbar() {
                 )}
               </div>
             </SheetContent>
-          </Sheet>
+            </Sheet>
+          </div>
         </div>
       </nav>
       
