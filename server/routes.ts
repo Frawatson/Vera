@@ -1,9 +1,10 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema } from "@shared/schema";
+import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
 import { setupAuth, isAuthenticated } from "./customAuth";
+import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -12,15 +13,17 @@ export async function registerRoutes(
   
   await setupAuth(app);
 
-  app.get("/api/users", async (req, res) => {
+  app.get("/api/users", isAuthenticated, async (req: any, res) => {
     try {
       const { minAge, maxAge, location, interests } = req.query;
+      const currentUserId = req.user?.id;
       
       const filters = {
         minAge: minAge ? parseInt(minAge as string) : undefined,
         maxAge: maxAge ? parseInt(maxAge as string) : undefined,
         location: location as string | undefined,
         interests: interests ? (Array.isArray(interests) ? interests as string[] : [interests as string]) : undefined,
+        excludeUserId: currentUserId,
       };
       
       const users = await storage.getUsers(filters);
@@ -91,16 +94,31 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/connections", async (req, res) => {
+  app.post("/api/connections", isAuthenticated, async (req: any, res) => {
     try {
-      const validatedData = insertConnectionSchema.parse(req.body);
-      const connection = await storage.createConnection(validatedData);
+      const currentUserId = req.user?.id;
+      const { receiverId } = req.body;
+      
+      if (!receiverId) {
+        return res.status(400).json({ error: "receiverId is required" });
+      }
+      
+      if (currentUserId === receiverId) {
+        return res.status(400).json({ error: "Cannot send connection request to yourself" });
+      }
+      
+      const existingConnection = await storage.getExistingConnection(currentUserId, receiverId);
+      if (existingConnection) {
+        return res.status(400).json({ error: "Connection already exists", connection: existingConnection });
+      }
+      
+      const connection = await storage.createConnection({
+        requesterId: currentUserId,
+        receiverId,
+        status: "pending",
+      });
       res.status(201).json(connection);
     } catch (error: any) {
-      if (error.name === 'ZodError') {
-        const validationError = fromError(error);
-        return res.status(400).json({ error: validationError.toString() });
-      }
       console.error("Error creating connection:", error);
       res.status(500).json({ error: "Failed to create connection" });
     }
@@ -223,6 +241,80 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching reviews:", error);
       res.status(500).json({ error: "Failed to fetch reviews" });
+    }
+  });
+
+  app.get("/api/users/:id/photos", async (req, res) => {
+    try {
+      const photos = await storage.getUserPhotos(req.params.id);
+      res.json(photos);
+    } catch (error) {
+      console.error("Error fetching photos:", error);
+      res.status(500).json({ error: "Failed to fetch photos" });
+    }
+  });
+
+  app.post("/api/users/:id/photos", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      
+      if (currentUserId !== req.params.id) {
+        return res.status(403).json({ error: "You can only add photos to your own profile" });
+      }
+      
+      const { url, isPrimary } = req.body;
+      
+      if (!url) {
+        return res.status(400).json({ error: "Photo URL is required" });
+      }
+      
+      const photo = await storage.addUserPhoto({
+        userId: currentUserId,
+        url,
+        isPrimary: isPrimary || false,
+      });
+      res.status(201).json(photo);
+    } catch (error) {
+      console.error("Error adding photo:", error);
+      res.status(500).json({ error: "Failed to add photo" });
+    }
+  });
+
+  app.delete("/api/users/:userId/photos/:photoId", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      
+      if (currentUserId !== req.params.userId) {
+        return res.status(403).json({ error: "You can only delete your own photos" });
+      }
+      
+      const success = await storage.deleteUserPhoto(req.params.photoId);
+      if (!success) {
+        return res.status(404).json({ error: "Photo not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting photo:", error);
+      res.status(500).json({ error: "Failed to delete photo" });
+    }
+  });
+
+  app.patch("/api/users/:userId/photos/:photoId/primary", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      
+      if (currentUserId !== req.params.userId) {
+        return res.status(403).json({ error: "You can only modify your own photos" });
+      }
+      
+      const photo = await storage.setPrimaryPhoto(req.params.userId, req.params.photoId);
+      if (!photo) {
+        return res.status(404).json({ error: "Photo not found" });
+      }
+      res.json(photo);
+    } catch (error) {
+      console.error("Error setting primary photo:", error);
+      res.status(500).json({ error: "Failed to set primary photo" });
     }
   });
 

@@ -1,18 +1,19 @@
 import { db } from './db';
-import { users, connections, messages, reviews, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview } from '@shared/schema';
-import { eq, and, or, sql, desc, asc } from 'drizzle-orm';
+import { users, connections, messages, reviews, userPhotos, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto } from '@shared/schema';
+import { eq, and, or, sql, desc, asc, ne } from 'drizzle-orm';
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   getUserByEmail(email: string): Promise<User | undefined>;
-  getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[] }): Promise<User[]>;
+  getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[]; excludeUserId?: string }): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
   
   createConnection(connection: InsertConnection): Promise<Connection>;
   getConnections(userId: string, status?: string): Promise<Connection[]>;
+  getExistingConnection(userId1: string, userId2: string): Promise<Connection | undefined>;
   updateConnectionStatus(id: string, status: string): Promise<Connection | undefined>;
   
   createMessage(message: InsertMessage): Promise<Message>;
@@ -23,6 +24,11 @@ export interface IStorage {
   createReview(review: InsertReview): Promise<Review>;
   getUserReviews(userId: string): Promise<Review[]>;
   calculateAverageSafetyRating(userId: string): Promise<number>;
+  
+  addUserPhoto(photo: InsertUserPhoto): Promise<UserPhoto>;
+  getUserPhotos(userId: string): Promise<UserPhoto[]>;
+  deleteUserPhoto(id: string): Promise<boolean>;
+  setPrimaryPhoto(userId: string, photoId: string): Promise<UserPhoto | undefined>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -54,11 +60,14 @@ export class DrizzleStorage implements IStorage {
     return result[0];
   }
 
-  async getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[] }): Promise<User[]> {
+  async getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[]; excludeUserId?: string }): Promise<User[]> {
     let query = db.select().from(users);
+    const conditions = [];
     
     if (filters) {
-      const conditions = [];
+      if (filters.excludeUserId) {
+        conditions.push(ne(users.id, filters.excludeUserId));
+      }
       
       if (filters.minAge !== undefined) {
         conditions.push(sql`${users.age} >= ${filters.minAge}`);
@@ -75,10 +84,10 @@ export class DrizzleStorage implements IStorage {
       if (filters.interests && filters.interests.length > 0) {
         conditions.push(sql`${users.interests} && ${filters.interests}`);
       }
-      
-      if (conditions.length > 0) {
-        query = query.where(and(...conditions)) as any;
-      }
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
     }
     
     return await query;
@@ -193,6 +202,56 @@ export class DrizzleStorage implements IStorage {
       .where(eq(reviews.reviewedId, userId));
     
     return Number(result[0]?.avg || 5.0);
+  }
+
+  async getExistingConnection(userId1: string, userId2: string): Promise<Connection | undefined> {
+    const result = await db.select().from(connections).where(
+      or(
+        and(
+          eq(connections.requesterId, userId1),
+          eq(connections.receiverId, userId2)
+        ),
+        and(
+          eq(connections.requesterId, userId2),
+          eq(connections.receiverId, userId1)
+        )
+      )
+    ).limit(1);
+    return result[0];
+  }
+
+  async addUserPhoto(photo: InsertUserPhoto): Promise<UserPhoto> {
+    const existingPhotos = await this.getUserPhotos(photo.userId);
+    const isPrimary = existingPhotos.length === 0 ? true : photo.isPrimary;
+    
+    const result = await db.insert(userPhotos).values({
+      ...photo,
+      isPrimary,
+    }).returning();
+    return result[0];
+  }
+
+  async getUserPhotos(userId: string): Promise<UserPhoto[]> {
+    return await db.select().from(userPhotos)
+      .where(eq(userPhotos.userId, userId))
+      .orderBy(desc(userPhotos.isPrimary), asc(userPhotos.createdAt));
+  }
+
+  async deleteUserPhoto(id: string): Promise<boolean> {
+    const result = await db.delete(userPhotos).where(eq(userPhotos.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async setPrimaryPhoto(userId: string, photoId: string): Promise<UserPhoto | undefined> {
+    await db.update(userPhotos)
+      .set({ isPrimary: false })
+      .where(eq(userPhotos.userId, userId));
+    
+    const result = await db.update(userPhotos)
+      .set({ isPrimary: true })
+      .where(and(eq(userPhotos.id, photoId), eq(userPhotos.userId, userId)))
+      .returning();
+    return result[0];
   }
 }
 
