@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Check, Crown, Sparkles } from "lucide-react";
+import { Check, Crown, X } from "lucide-react";
 
 interface MembershipModalProps {
   isOpen: boolean;
@@ -10,9 +10,17 @@ interface MembershipModalProps {
 export function MembershipModal({ isOpen, onClose }: MembershipModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] bg-background p-0 overflow-hidden gap-0">
+      <DialogContent className="sm:max-w-[800px] bg-background p-0 overflow-hidden gap-0 max-h-[90vh] overflow-y-auto">
+        <button
+          onClick={onClose}
+          className="absolute right-3 top-3 z-50 rounded-full bg-white/20 p-2 text-white hover:bg-white/30 transition-colors md:hidden"
+          data-testid="button-close-membership-modal"
+        >
+          <X className="h-5 w-5" />
+          <span className="sr-only">Close</span>
+        </button>
         <div className="grid grid-cols-1 md:grid-cols-2">
-          <div className="bg-primary p-8 text-white flex flex-col justify-between">
+          <div className="bg-primary p-8 pt-14 md:pt-8 text-white flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2 font-serif text-2xl font-bold text-gold mb-6">
                 <Crown className="h-6 w-6" />
