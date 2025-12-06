@@ -15,6 +15,10 @@ localPort = 5000
 externalPort = 80
 
 [[ports]]
+localPort = 35679
+externalPort = 3001
+
+[[ports]]
 localPort = 38005
 externalPort = 3000
 
@@ -47,3 +51,9 @@ mockupState = "FULLSTACK"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-ffc5bf64-3c81-4ce6-b3c6-87cb937d4507"
+
+[userenv]
+
+[userenv.shared]
+PRIVATE_OBJECT_DIR = "/veraphotos"
+PUBLIC_OBJECT_SEARCH_PATHS = "/veraphotos"
