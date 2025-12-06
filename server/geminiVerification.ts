@@ -27,7 +27,7 @@ export interface FaceComparisonResult {
 export async function extractIdInfo(idImageBase64: string, mimeType: string): Promise<IdVerificationResult> {
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [
         {
           role: "user",
@@ -158,7 +158,7 @@ export async function compareFaces(
 ): Promise<FaceComparisonResult> {
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [
         {
           role: "user",
