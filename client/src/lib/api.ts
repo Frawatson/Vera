@@ -32,6 +32,30 @@ export function useUser(userId: string | undefined) {
   });
 }
 
+export interface UserWithScore extends User {
+  discoveryScore: number;
+  popularityCount: number;
+  profileCompleteness: number;
+  interestMatch: number;
+  locationMatch: boolean;
+}
+
+export function useDiscoveryUsers(filters?: {
+  minAge?: number;
+  maxAge?: number;
+}) {
+  const params = new URLSearchParams();
+  if (filters?.minAge) params.append("minAge", filters.minAge.toString());
+  if (filters?.maxAge) params.append("maxAge", filters.maxAge.toString());
+
+  const queryString = params.toString();
+  const url = `/api/users/discover${queryString ? `?${queryString}` : ""}`;
+
+  return useQuery<UserWithScore[]>({
+    queryKey: [url],
+  });
+}
+
 // Connection API hooks
 export function useConnections(userId: string | undefined, status?: string) {
   const params = new URLSearchParams();

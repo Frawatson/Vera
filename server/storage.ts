@@ -2,11 +2,28 @@ import { db } from './db';
 import { users, connections, messages, reviews, userPhotos, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto } from '@shared/schema';
 import { eq, and, or, sql, desc, asc, ne } from 'drizzle-orm';
 
+export interface DiscoveryFilters {
+  currentUserId: string;
+  currentUserLocation?: string | null;
+  currentUserInterests?: string[];
+  minAge?: number;
+  maxAge?: number;
+}
+
+export interface UserWithScore extends User {
+  discoveryScore: number;
+  popularityCount: number;
+  profileCompleteness: number;
+  interestMatch: number;
+  locationMatch: boolean;
+}
+
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[]; excludeUserId?: string }): Promise<User[]>;
+  getDiscoveryUsers(filters: DiscoveryFilters): Promise<UserWithScore[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
@@ -93,6 +110,116 @@ export class DrizzleStorage implements IStorage {
     }
     
     return await query;
+  }
+
+  async getDiscoveryUsers(filters: DiscoveryFilters): Promise<UserWithScore[]> {
+    // Get all users except current user
+    const allUsers = await db.select().from(users).where(ne(users.id, filters.currentUserId));
+    
+    // Get all accepted connections to calculate popularity
+    const allAcceptedConnections = await db.select().from(connections).where(eq(connections.status, 'accepted'));
+    
+    // Get current user's connections to exclude connected users
+    const userConnections = await this.getConnections(filters.currentUserId);
+    const connectedUserIds = new Set(
+      userConnections
+        .filter(c => c.status === 'accepted' || c.status === 'pending')
+        .map(c => c.requesterId === filters.currentUserId ? c.receiverId : c.requesterId)
+    );
+    
+    // Calculate popularity count for each user (number of accepted connections)
+    const popularityMap = new Map<string, number>();
+    allAcceptedConnections.forEach(conn => {
+      popularityMap.set(conn.requesterId, (popularityMap.get(conn.requesterId) || 0) + 1);
+      popularityMap.set(conn.receiverId, (popularityMap.get(conn.receiverId) || 0) + 1);
+    });
+    
+    // Helper function to calculate profile completeness (0-100)
+    const calculateProfileCompleteness = (user: User): number => {
+      let score = 0;
+      if (user.name) score += 15;
+      if (user.age) score += 10;
+      if (user.location) score += 15;
+      if (user.bio && user.bio.length > 20) score += 20;
+      if (user.image) score += 20;
+      if (user.interests && user.interests.length >= 3) score += 15;
+      if (user.verified) score += 5;
+      return score;
+    };
+    
+    // Helper function to calculate interest match percentage
+    const calculateInterestMatch = (userInterests: string[]): number => {
+      if (!filters.currentUserInterests || filters.currentUserInterests.length === 0) return 0;
+      if (!userInterests || userInterests.length === 0) return 0;
+      
+      const currentInterestsLower = filters.currentUserInterests.map(i => i.toLowerCase());
+      const matchCount = userInterests.filter(i => 
+        currentInterestsLower.includes(i.toLowerCase())
+      ).length;
+      
+      return (matchCount / Math.max(filters.currentUserInterests.length, userInterests.length)) * 100;
+    };
+    
+    // Helper function to check location match
+    const checkLocationMatch = (userLocation: string | null): boolean => {
+      if (!filters.currentUserLocation || !userLocation) return false;
+      const currentCity = filters.currentUserLocation.split(',')[0]?.toLowerCase().trim();
+      const userCity = userLocation.split(',')[0]?.toLowerCase().trim();
+      return currentCity === userCity;
+    };
+    
+    // Score and filter users
+    const scoredUsers: UserWithScore[] = allUsers
+      .filter(user => !connectedUserIds.has(user.id)) // Exclude already connected
+      .filter(user => {
+        // Apply age filters
+        if (filters.minAge && user.age && user.age < filters.minAge) return false;
+        if (filters.maxAge && user.age && user.age > filters.maxAge) return false;
+        return true;
+      })
+      .map(user => {
+        const popularityCount = popularityMap.get(user.id) || 0;
+        const profileCompleteness = calculateProfileCompleteness(user);
+        const interestMatch = calculateInterestMatch(user.interests || []);
+        const locationMatch = checkLocationMatch(user.location);
+        
+        // Calculate discovery score (weighted)
+        // Premier: 30 points, Safety: 0-25 points, Popularity: 0-15 points, 
+        // Profile: 0-15 points, Interests: 0-10 points, Location: 5 points
+        let discoveryScore = 0;
+        
+        // Premier users get priority (30 points)
+        if (user.isPremier) discoveryScore += 30;
+        
+        // Safety rating (0-25 points, based on 0-5 scale)
+        discoveryScore += (user.safetyRating / 5) * 25;
+        
+        // Popularity (0-15 points, capped at 10 connections)
+        discoveryScore += Math.min(popularityCount, 10) * 1.5;
+        
+        // Profile completeness (0-15 points)
+        discoveryScore += (profileCompleteness / 100) * 15;
+        
+        // Interest match (0-10 points)
+        discoveryScore += (interestMatch / 100) * 10;
+        
+        // Location match (5 points)
+        if (locationMatch) discoveryScore += 5;
+        
+        return {
+          ...user,
+          discoveryScore,
+          popularityCount,
+          profileCompleteness,
+          interestMatch,
+          locationMatch,
+        };
+      });
+    
+    // Sort by discovery score (highest first)
+    scoredUsers.sort((a, b) => b.discoveryScore - a.discoveryScore);
+    
+    return scoredUsers;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {

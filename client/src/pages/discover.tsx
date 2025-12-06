@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { useUsers, useCreateConnection, useConnections } from "@/lib/api";
+import { useDiscoveryUsers, useCreateConnection, useConnections } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function Discover() {
@@ -36,8 +36,8 @@ export default function Discover() {
     minRating: 0,
   });
 
-  // Fetch users and connections from API
-  const { data: users = [], isLoading } = useUsers();
+  // Fetch discovery users (already ranked by algorithm) and connections from API
+  const { data: discoveryUsers = [], isLoading } = useDiscoveryUsers();
   const { data: connections = [] } = useConnections(currentUserId);
   const createConnection = useCreateConnection();
 
@@ -51,29 +51,23 @@ export default function Discover() {
     return connection.status as "pending" | "accepted" | "rejected";
   };
 
-  // Filter out current user, connected users, and apply search/filters
+  // Apply client-side search/filters (discovery users are already ranked by algorithm)
   const filteredUsers = useMemo(() => {
-    return users
-      .filter(user => user.id !== currentUserId)
-      .filter(user => {
-        // Hide users who are already connected
-        const connectionStatus = getConnectionStatus(user.id);
-        if (connectionStatus === "accepted") return false;
-        
-        const query = searchQuery.toLowerCase();
-        const matchesSearch = !searchQuery || 
-          (user.name?.toLowerCase().includes(query)) ||
-          (user.location?.toLowerCase().includes(query)) ||
-          (user.interests?.some(i => i?.toLowerCase().includes(query))) ||
-          (user.bio?.toLowerCase().includes(query));
+    return discoveryUsers.filter(user => {
+      const query = searchQuery.toLowerCase();
+      const matchesSearch = !searchQuery || 
+        (user.name?.toLowerCase().includes(query)) ||
+        (user.location?.toLowerCase().includes(query)) ||
+        (user.interests?.some(i => i?.toLowerCase().includes(query))) ||
+        (user.bio?.toLowerCase().includes(query));
 
-        const matchesPremier = filters.premierOnly ? user.isPremier : true;
-        const matchesVerified = filters.verifiedOnly ? user.verified : true;
-        const matchesRating = (user.safetyRating || 0) >= filters.minRating;
+      const matchesPremier = filters.premierOnly ? user.isPremier : true;
+      const matchesVerified = filters.verifiedOnly ? user.verified : true;
+      const matchesRating = (user.safetyRating || 0) >= filters.minRating;
 
-        return matchesSearch && matchesPremier && matchesVerified && matchesRating;
-      });
-  }, [searchQuery, filters, users, currentUserId, connections]);
+      return matchesSearch && matchesPremier && matchesVerified && matchesRating;
+    });
+  }, [searchQuery, filters, discoveryUsers]);
 
   const handleConnect = (userId: string) => {
     if (!currentUserId) return;

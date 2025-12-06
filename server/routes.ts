@@ -34,6 +34,30 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/users/discover", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUser = req.user;
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { minAge, maxAge } = req.query;
+      
+      const discoveryUsers = await storage.getDiscoveryUsers({
+        currentUserId: currentUser.id,
+        currentUserLocation: currentUser.location,
+        currentUserInterests: currentUser.interests || [],
+        minAge: minAge ? parseInt(minAge as string) : undefined,
+        maxAge: maxAge ? parseInt(maxAge as string) : undefined,
+      });
+      
+      res.json(discoveryUsers);
+    } catch (error) {
+      console.error("Error fetching discovery users:", error);
+      res.status(500).json({ error: "Failed to fetch discovery users" });
+    }
+  });
+
   app.get("/api/users/:id", async (req, res) => {
     try {
       const user = await storage.getUser(req.params.id);
