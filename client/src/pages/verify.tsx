@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle, Upload, Camera, Shield, Loader2, X, Image, Video, VideoOff } from "lucide-react";
+import { CheckCircle, Upload, Camera, Shield, Loader2, X, Image, Video, VideoOff, LogIn } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 
 interface VerificationData {
@@ -30,7 +30,7 @@ export default function Verify() {
   const [uploadingSelfie, setUploadingSelfie] = useState(false);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   
   const frontInputRef = useRef<HTMLInputElement>(null);
   const backInputRef = useRef<HTMLInputElement>(null);
@@ -402,6 +402,57 @@ export default function Verify() {
       )}
     </div>
   );
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <main className="flex-grow py-12 flex items-center justify-center bg-secondary/20">
+          <div className="text-center">
+            <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+            <p className="mt-4 text-muted-foreground">Loading...</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <main className="flex-grow py-12 flex items-center justify-center bg-secondary/20">
+          <Card className="max-w-md w-full mx-4">
+            <CardHeader className="text-center">
+              <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                <Shield className="h-8 w-8 text-primary" />
+              </div>
+              <CardTitle className="font-serif text-2xl">Get Verified</CardTitle>
+              <CardDescription>
+                Sign in to your account to start the verification process and unlock premium features.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Link href="/login">
+                <Button className="w-full bg-primary" data-testid="button-verify-login">
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Sign In to Continue
+                </Button>
+              </Link>
+              <p className="text-center text-sm text-muted-foreground">
+                Don't have an account?{" "}
+                <Link href="/signup" className="text-primary hover:underline">
+                  Sign up
+                </Link>
+              </p>
+            </CardContent>
+          </Card>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
