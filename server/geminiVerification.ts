@@ -26,6 +26,13 @@ export interface FaceComparisonResult {
 
 export async function extractIdInfo(idImageBase64: string, mimeType: string): Promise<IdVerificationResult> {
   try {
+    console.log(`[Gemini] Calling extractIdInfo with mimeType: ${mimeType}, base64 length: ${idImageBase64.length}`);
+    
+    // Only support standard web image formats
+    const supportedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    const effectiveMimeType = supportedMimeTypes.includes(mimeType) ? mimeType : 'image/jpeg';
+    console.log(`[Gemini] Using mimeType: ${effectiveMimeType}`);
+    
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: [
@@ -34,7 +41,7 @@ export async function extractIdInfo(idImageBase64: string, mimeType: string): Pr
           parts: [
             {
               inlineData: {
-                mimeType: mimeType,
+                mimeType: effectiveMimeType,
                 data: idImageBase64,
               },
             },
@@ -157,6 +164,13 @@ export async function compareFaces(
   selfieMimeType: string
 ): Promise<FaceComparisonResult> {
   try {
+    console.log(`[Gemini] Calling compareFaces with idMimeType: ${idMimeType}, selfieMimeType: ${selfieMimeType}`);
+    
+    // Only support standard web image formats
+    const supportedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    const effectiveIdMimeType = supportedMimeTypes.includes(idMimeType) ? idMimeType : 'image/jpeg';
+    const effectiveSelfieMimeType = supportedMimeTypes.includes(selfieMimeType) ? selfieMimeType : 'image/jpeg';
+    
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: [
@@ -165,13 +179,13 @@ export async function compareFaces(
           parts: [
             {
               inlineData: {
-                mimeType: idMimeType,
+                mimeType: effectiveIdMimeType,
                 data: idImageBase64,
               },
             },
             {
               inlineData: {
-                mimeType: selfieMimeType,
+                mimeType: effectiveSelfieMimeType,
                 data: selfieBase64,
               },
             },
