@@ -23,16 +23,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { useConnections, useConversation, useSendMessage, useUsers } from "@/lib/api";
-import { getCurrentUserId } from "@/lib/current-user";
-import { format, isToday, isYesterday, parseISO } from "date-fns";
+import { useAuth } from "@/hooks/useAuth";
+import { format } from "date-fns";
 
 export default function Chat() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
   
-  const currentUserId = getCurrentUserId();
+  const currentUserId = user?.id;
   
   // Fetch connections (accepted only for chat)
   const { data: connections = [] } = useConnections(currentUserId, "accepted");
@@ -70,7 +71,7 @@ export default function Chat() {
   }, [messages]);
 
   const handleSendMessage = () => {
-    if (!messageInput.trim() || !selectedUserId) return;
+    if (!messageInput.trim() || !selectedUserId || !currentUserId) return;
 
     // Safety Check: prevent external links
     if (messageInput.includes("http") || messageInput.includes(".com") || messageInput.includes("www")) {
