@@ -81,8 +81,14 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/users/:id", async (req, res) => {
+  app.patch("/api/users/:id", isAuthenticated, async (req: any, res) => {
     try {
+      const currentUserId = req.user?.claims?.sub;
+      
+      if (currentUserId !== req.params.id) {
+        return res.status(403).json({ error: "You can only update your own profile" });
+      }
+      
       const user = await storage.updateUser(req.params.id, req.body);
       if (!user) {
         return res.status(404).json({ error: "User not found" });

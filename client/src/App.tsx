@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,10 +9,15 @@ import Discover from "@/pages/discover";
 import Safety from "@/pages/safety";
 import Verify from "@/pages/verify";
 import Chat from "@/pages/chat";
+import Onboarding from "@/pages/onboarding";
 import NotFound from "@/pages/not-found";
 
+function isProfileComplete(user: any): boolean {
+  return !!(user?.name && user?.age && user?.location && user?.bio);
+}
+
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -31,6 +36,17 @@ function Router() {
     );
   }
 
+  if (!isProfileComplete(user)) {
+    return (
+      <Switch>
+        <Route path="/onboarding" component={Onboarding} />
+        <Route>
+          <Redirect to="/onboarding" />
+        </Route>
+      </Switch>
+    );
+  }
+
   return (
     <Switch>
       <Route path="/" component={Discover} />
@@ -38,6 +54,7 @@ function Router() {
       <Route path="/safety" component={Safety} />
       <Route path="/verify" component={Verify} />
       <Route path="/chat" component={Chat} />
+      <Route path="/onboarding" component={Onboarding} />
       <Route component={NotFound} />
     </Switch>
   );
