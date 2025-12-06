@@ -4,6 +4,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ShieldCheck, Crown, Heart, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import { useLocation } from "wouter";
 import type { User } from "@shared/schema";
 
 interface ProfileCardProps {
@@ -13,25 +14,33 @@ interface ProfileCardProps {
 
 export function ProfileCard({ user, onConnect }: ProfileCardProps) {
   const [isConnected, setIsConnected] = useState(false);
+  const [, setLocation] = useLocation();
 
-  const handleConnect = () => {
+  const handleConnect = (e: React.MouseEvent) => {
+    e.stopPropagation();
     setIsConnected(true);
     if (onConnect) {
       onConnect(user.id);
     }
   };
 
+  const handleCardClick = () => {
+    setLocation(`/profile/${user.id}`);
+  };
+
   return (
     <motion.div
       whileHover={{ y: -5 }}
       transition={{ duration: 0.2 }}
-      className="h-full"
+      className="h-full cursor-pointer"
+      onClick={handleCardClick}
+      data-testid={`card-profile-${user.id}`}
     >
       <Card className="overflow-hidden border-border/50 bg-card hover:shadow-lg transition-all duration-300 group h-full flex flex-col">
         <div className="relative aspect-[3/4] overflow-hidden">
           <img
-            src={user.image}
-            alt={user.name}
+            src={user.image || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600"}
+            alt={user.name || "Profile"}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
           
@@ -91,6 +100,7 @@ export function ProfileCard({ user, onConnect }: ProfileCardProps) {
             }`}
             onClick={handleConnect}
             disabled={isConnected}
+            data-testid={`button-connect-${user.id}`}
           >
             {isConnected ? (
               <>

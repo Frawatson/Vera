@@ -149,3 +149,54 @@ export function useCreateReview() {
     },
   });
 }
+
+// User Photos API hooks
+import type { UserPhoto } from "@shared/schema";
+
+export function useUserPhotos(userId: string | undefined) {
+  return useQuery<UserPhoto[]>({
+    queryKey: [`/api/users/${userId}/photos`],
+    enabled: !!userId,
+  });
+}
+
+export function useAddPhoto() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ userId, url, isPrimary }: { userId: string; url: string; isPrimary?: boolean }) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/photos`, { url, isPrimary });
+      return await res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${variables.userId}/photos`] });
+    },
+  });
+}
+
+export function useDeletePhoto() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ userId, photoId }: { userId: string; photoId: string }) => {
+      await apiRequest("DELETE", `/api/users/${userId}/photos/${photoId}`, {});
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${variables.userId}/photos`] });
+    },
+  });
+}
+
+export function useSetPrimaryPhoto() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ userId, photoId }: { userId: string; photoId: string }) => {
+      const res = await apiRequest("PATCH", `/api/users/${userId}/photos/${photoId}/primary`, {});
+      return await res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${variables.userId}/photos`] });
+    },
+  });
+}

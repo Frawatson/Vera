@@ -12,12 +12,13 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
   User, Settings, Shield, LogOut, Trash2, Camera, 
-  Check, MapPin, Heart, Bell, Eye, Lock, AlertTriangle
+  Check, MapPin, Heart, Bell, Eye, Lock, AlertTriangle, Plus, Star, X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Navbar } from "@/components/layout/Navbar";
+import { useUserPhotos, useAddPhoto, useDeletePhoto, useSetPrimaryPhoto } from "@/lib/api";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +44,12 @@ export default function SettingsPage() {
   const { user, isLoading } = useAuth();
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
+  const [newPhotoUrl, setNewPhotoUrl] = useState("");
+  
+  const { data: photos = [], isLoading: photosLoading } = useUserPhotos(user?.id);
+  const addPhoto = useAddPhoto();
+  const deletePhoto = useDeletePhoto();
+  const setPrimaryPhoto = useSetPrimaryPhoto();
   
   const [formData, setFormData] = useState({
     name: "",
@@ -62,16 +69,17 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user) {
+      const primaryPhoto = photos.find(p => p.isPrimary);
       setFormData({
         name: user.name || "",
         age: user.age?.toString() || "",
         location: user.location || "",
         bio: user.bio || "",
         interests: user.interests || [],
-        image: user.image || user.profileImageUrl || "",
+        image: primaryPhoto?.url || user.image || user.profileImageUrl || "",
       });
     }
-  }, [user]);
+  }, [user, photos]);
 
   const updateField = (field: string, value: string | string[]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -156,6 +164,60 @@ export default function SettingsPage() {
     });
   };
 
+  const handleAddPhoto = () => {
+    if (!user?.id || !newPhotoUrl.trim()) return;
+    
+    addPhoto.mutate(
+      { userId: user.id, url: newPhotoUrl.trim() },
+      {
+        onSuccess: () => {
+          setNewPhotoUrl("");
+          toast({ title: "Photo Added", description: "Your photo has been added successfully." });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "Error", description: "Failed to add photo." });
+        },
+      }
+    );
+  };
+
+  const handleDeletePhoto = (photoId: string) => {
+    if (!user?.id) return;
+    
+    deletePhoto.mutate(
+      { userId: user.id, photoId },
+      {
+        onSuccess: () => {
+          toast({ title: "Photo Deleted", description: "Your photo has been removed." });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "Error", description: "Failed to delete photo." });
+        },
+      }
+    );
+  };
+
+  const handleSetPrimary = (photoId: string) => {
+    if (!user?.id) return;
+    
+    const photo = photos.find(p => p.id === photoId);
+    
+    setPrimaryPhoto.mutate(
+      { userId: user.id, photoId },
+      {
+        onSuccess: () => {
+          if (photo) {
+            setFormData(prev => ({ ...prev, image: photo.url }));
+          }
+          toast({ title: "Primary Photo Updated", description: "Your profile photo has been updated." });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "Error", description: "Failed to set primary photo." });
+        },
+      }
+    );
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -213,31 +275,93 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Camera className="h-5 w-5" />
-                  Profile Photo
+                  Profile Photos
                 </CardTitle>
-                <CardDescription>Update your profile picture</CardDescription>
+                <CardDescription>Manage your profile photos. The primary photo appears on your profile card.</CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-col sm:flex-row items-center gap-6">
-                <Avatar className="h-24 w-24 border-4 border-gold">
-                  <AvatarImage src={formData.image} alt={formData.name} />
-                  <AvatarFallback className="bg-primary text-primary-foreground text-xl">
-                    {getInitials()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 w-full">
-                  <Label htmlFor="photoUrl">Photo URL</Label>
-                  <Input
-                    id="photoUrl"
-                    placeholder="Enter image URL"
-                    value={formData.image}
-                    onChange={(e) => updateField("image", e.target.value)}
-                    className="mt-1"
-                    data-testid="input-photo-url"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Paste a URL to your profile photo
-                  </p>
-                </div>
+              <CardContent className="space-y-6">
+                {photosLoading ? (
+                  <div className="text-center py-4 text-muted-foreground">Loading photos...</div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                      {photos.map((photo) => (
+                        <div 
+                          key={photo.id} 
+                          className={`relative aspect-square rounded-lg overflow-hidden border-2 ${
+                            photo.isPrimary ? "border-gold" : "border-border"
+                          }`}
+                          data-testid={`photo-${photo.id}`}
+                        >
+                          <img 
+                            src={photo.url} 
+                            alt="Profile photo" 
+                            className="w-full h-full object-cover"
+                          />
+                          {photo.isPrimary && (
+                            <div className="absolute top-2 left-2 bg-gold text-primary text-xs px-2 py-1 rounded-full flex items-center gap-1">
+                              <Star className="h-3 w-3" />
+                              Primary
+                            </div>
+                          )}
+                          <div className="absolute bottom-2 right-2 flex gap-1">
+                            {!photo.isPrimary && (
+                              <Button
+                                size="icon"
+                                variant="secondary"
+                                className="h-8 w-8"
+                                onClick={() => handleSetPrimary(photo.id)}
+                                disabled={setPrimaryPhoto.isPending}
+                                data-testid={`button-set-primary-${photo.id}`}
+                              >
+                                <Star className="h-4 w-4" />
+                              </Button>
+                            )}
+                            <Button
+                              size="icon"
+                              variant="destructive"
+                              className="h-8 w-8"
+                              onClick={() => handleDeletePhoto(photo.id)}
+                              disabled={deletePhoto.isPending}
+                              data-testid={`button-delete-photo-${photo.id}`}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                      
+                      {photos.length === 0 && (
+                        <div className="col-span-full text-center py-8 text-muted-foreground">
+                          <Camera className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No photos yet. Add your first photo below.</p>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Paste image URL"
+                        value={newPhotoUrl}
+                        onChange={(e) => setNewPhotoUrl(e.target.value)}
+                        className="flex-1"
+                        data-testid="input-new-photo-url"
+                      />
+                      <Button
+                        onClick={handleAddPhoto}
+                        disabled={!newPhotoUrl.trim() || addPhoto.isPending}
+                        className="bg-gold text-primary hover:bg-gold/90"
+                        data-testid="button-add-photo"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Photo
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      You can add up to 6 photos. Click the star icon to set a photo as your primary profile picture.
+                    </p>
+                  </>
+                )}
               </CardContent>
             </Card>
 

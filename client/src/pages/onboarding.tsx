@@ -7,10 +7,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Shield, User, MapPin, Heart, Camera, ArrowRight, ArrowLeft, Check, X, AlertCircle, Sparkles } from "lucide-react";
+import { Shield, User, MapPin, Heart, Camera, ArrowRight, ArrowLeft, Check, X, AlertCircle, Sparkles, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAddPhoto } from "@/lib/api";
 
 const INTEREST_OPTIONS = [
   "Travel", "Fitness", "Cooking", "Reading", "Music", "Art", 
@@ -42,7 +43,10 @@ export default function Onboarding() {
     bio: "",
     interests: [] as string[],
     image: "",
+    photos: [] as string[],
   });
+  const [newPhotoUrl, setNewPhotoUrl] = useState("");
+  const addPhoto = useAddPhoto();
 
   useEffect(() => {
     if (user && !initialized) {
@@ -78,6 +82,23 @@ export default function Onboarding() {
     if (errors.interests) {
       setErrors(prev => ({ ...prev, interests: "" }));
     }
+  };
+
+  const addPhotoUrl = () => {
+    if (newPhotoUrl.trim() && formData.photos.length < 6) {
+      setFormData(prev => ({
+        ...prev,
+        photos: [...prev.photos, newPhotoUrl.trim()]
+      }));
+      setNewPhotoUrl("");
+    }
+  };
+
+  const removePhotoUrl = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      photos: prev.photos.filter((_, i) => i !== index)
+    }));
   };
 
   const validateStep = (step: number): boolean => {
@@ -143,14 +164,27 @@ export default function Onboarding() {
     
     setIsSubmitting(true);
     try {
+      const primaryImage = formData.photos[0] || formData.image || null;
+      
       await apiRequest("PATCH", `/api/users/${user.id}`, {
         name: formData.name,
         age: parseInt(formData.age),
         location: formData.location,
         bio: formData.bio,
         interests: formData.interests,
-        image: formData.image || null,
+        image: primaryImage,
       });
+      
+      for (let i = 0; i < formData.photos.length; i++) {
+        try {
+          await apiRequest("POST", `/api/users/${user.id}/photos`, {
+            url: formData.photos[i],
+            isPrimary: i === 0,
+          });
+        } catch (photoError) {
+          console.error("Failed to add photo:", photoError);
+        }
+      }
       
       await queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
       
@@ -380,56 +414,90 @@ export default function Onboarding() {
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gold/20 mb-4">
                 <Camera className="h-8 w-8 text-gold" />
               </div>
-              <h2 className="font-serif text-2xl font-bold text-primary mb-2">Add a profile photo</h2>
-              <p className="text-muted-foreground">A photo helps others recognize you</p>
+              <h2 className="font-serif text-2xl font-bold text-primary mb-2">Add your photos</h2>
+              <p className="text-muted-foreground">Add up to 6 photos. The first one will be your main profile picture.</p>
             </div>
             
-            <div className="flex flex-col items-center gap-6">
-              <div className="relative">
-                {formData.image ? (
-                  <motion.div 
-                    initial={{ scale: 0.8, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="relative"
-                  >
-                    <img 
-                      src={formData.image} 
-                      alt="Profile preview" 
-                      className="w-40 h-40 rounded-full object-cover border-4 border-gold shadow-lg"
-                    />
-                    <button
-                      onClick={() => updateField("image", "")}
-                      className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1.5 shadow-md hover:bg-destructive/90 transition-colors"
-                      data-testid="button-remove-photo"
+            <div className="space-y-4">
+              {formData.photos.length > 0 && (
+                <div className="grid grid-cols-3 gap-3">
+                  {formData.photos.map((photoUrl, index) => (
+                    <motion.div
+                      key={index}
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className={`relative aspect-square rounded-lg overflow-hidden ${
+                        index === 0 ? "border-2 border-gold" : "border border-border"
+                      }`}
                     >
-                      <X className="h-4 w-4" />
-                    </button>
-                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-green-600 text-white text-xs px-3 py-1 rounded-full flex items-center gap-1">
-                      <Check className="h-3 w-3" />
-                      Looking great!
-                    </div>
-                  </motion.div>
-                ) : (
-                  <div className="w-40 h-40 rounded-full bg-muted flex items-center justify-center border-4 border-dashed border-muted-foreground/30">
-                    <Camera className="h-12 w-12 text-muted-foreground" />
-                  </div>
-                )}
-              </div>
+                      <img 
+                        src={photoUrl} 
+                        alt={`Photo ${index + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      {index === 0 && (
+                        <div className="absolute top-1 left-1 bg-gold text-primary text-[10px] px-1.5 py-0.5 rounded-full">
+                          Main
+                        </div>
+                      )}
+                      <button
+                        onClick={() => removePhotoUrl(index)}
+                        className="absolute top-1 right-1 bg-destructive text-white rounded-full p-1 shadow-md hover:bg-destructive/90 transition-colors"
+                        data-testid={`button-remove-photo-${index}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
               
-              <div className="w-full max-w-xs">
-                <Label htmlFor="imageUrl">Photo URL</Label>
-                <Input
-                  id="imageUrl"
-                  placeholder="Paste an image URL"
-                  value={formData.image}
-                  onChange={(e) => updateField("image", e.target.value)}
-                  className="mt-1"
-                  data-testid="input-image-url"
-                />
-                <p className="text-xs text-muted-foreground mt-1 text-center">
-                  You can skip this step and add a photo later
-                </p>
-              </div>
+              {formData.photos.length === 0 && (
+                <div className="flex justify-center">
+                  <div className="w-32 h-32 rounded-lg bg-muted flex flex-col items-center justify-center border-2 border-dashed border-muted-foreground/30">
+                    <Camera className="h-8 w-8 text-muted-foreground mb-2" />
+                    <span className="text-xs text-muted-foreground">No photos yet</span>
+                  </div>
+                </div>
+              )}
+              
+              {formData.photos.length < 6 && (
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Paste an image URL"
+                    value={newPhotoUrl}
+                    onChange={(e) => setNewPhotoUrl(e.target.value)}
+                    className="flex-1"
+                    data-testid="input-image-url"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addPhotoUrl();
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    onClick={addPhotoUrl}
+                    disabled={!newPhotoUrl.trim()}
+                    className="bg-gold text-primary hover:bg-gold/90"
+                    data-testid="button-add-photo"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              
+              <p className="text-xs text-muted-foreground text-center">
+                {formData.photos.length > 0 ? (
+                  <span className="flex items-center justify-center gap-1 text-green-600">
+                    <Check className="h-3 w-3" />
+                    {formData.photos.length} photo{formData.photos.length !== 1 ? "s" : ""} added
+                  </span>
+                ) : (
+                  "You can skip this step and add photos later in Settings"
+                )}
+              </p>
             </div>
           </motion.div>
         );
