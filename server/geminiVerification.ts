@@ -2,6 +2,10 @@ import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({
   apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY!,
+  httpOptions: {
+    apiVersion: "",
+    baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+  },
 });
 
 export interface IdVerificationResult {
@@ -50,10 +54,24 @@ If you cannot clearly read any field, set it to null. Only return the JSON, noth
       ],
     });
 
-    const text = response.text || "";
+    // Extract text from response - try multiple paths for SDK compatibility
+    let text = "";
+    if (response.text) {
+      text = response.text;
+    } else if ((response as any).response?.text) {
+      text = typeof (response as any).response.text === 'function' 
+        ? (response as any).response.text() 
+        : (response as any).response.text;
+    } else if (response.candidates?.[0]?.content?.parts) {
+      const textPart = response.candidates[0].content.parts.find((p: any) => p.text);
+      text = textPart?.text || "";
+    }
+    console.log("Gemini ID extraction response:", text ? text.substring(0, 500) : "(empty)");
+    
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     
     if (!jsonMatch) {
+      console.error("Failed to parse JSON from response:", text);
       return {
         success: false,
         extractedName: null,
@@ -64,6 +82,7 @@ If you cannot clearly read any field, set it to null. Only return the JSON, noth
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
+    console.log("Parsed ID info:", parsed);
     
     return {
       success: true,
@@ -72,7 +91,7 @@ If you cannot clearly read any field, set it to null. Only return the JSON, noth
       confidence: parsed.confidence || 0.5,
     };
   } catch (error: any) {
-    console.error("Error extracting ID info:", error);
+    console.error("Error extracting ID info:", error.message, error.stack);
     return {
       success: false,
       extractedName: null,
@@ -132,10 +151,24 @@ Only return the JSON, nothing else.`,
       ],
     });
 
-    const text = response.text || "";
+    // Extract text from response - try multiple paths for SDK compatibility
+    let text = "";
+    if (response.text) {
+      text = response.text;
+    } else if ((response as any).response?.text) {
+      text = typeof (response as any).response.text === 'function' 
+        ? (response as any).response.text() 
+        : (response as any).response.text;
+    } else if (response.candidates?.[0]?.content?.parts) {
+      const textPart = response.candidates[0].content.parts.find((p: any) => p.text);
+      text = textPart?.text || "";
+    }
+    console.log("Gemini face comparison response:", text ? text.substring(0, 500) : "(empty)");
+    
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     
     if (!jsonMatch) {
+      console.error("Failed to parse JSON from face comparison response:", text);
       return {
         success: false,
         match: false,
@@ -145,6 +178,7 @@ Only return the JSON, nothing else.`,
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
+    console.log("Parsed face comparison:", parsed);
     
     return {
       success: true,
@@ -152,7 +186,7 @@ Only return the JSON, nothing else.`,
       confidence: parsed.confidence || 0.5,
     };
   } catch (error: any) {
-    console.error("Error comparing faces:", error);
+    console.error("Error comparing faces:", error.message, error.stack);
     return {
       success: false,
       match: false,
