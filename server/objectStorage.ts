@@ -43,11 +43,6 @@ export class ObjectStorageService {
 
   async downloadObject(objectName: string, res: Response) {
     try {
-      const result = await client.downloadAsBytes(objectName);
-      if (!result.ok) {
-        throw new ObjectNotFoundError();
-      }
-      
       const contentType = this.getContentTypeFromName(objectName);
       
       res.set({
@@ -55,9 +50,20 @@ export class ObjectStorageService {
         "Cache-Control": "public, max-age=3600",
       });
       
-      res.send(result.value);
-    } catch (error) {
+      const stream = await client.downloadAsStream(objectName);
+      stream.pipe(res);
+      
+      stream.on("error", (error: any) => {
+        console.error("Stream error:", error);
+        if (!res.headersSent) {
+          res.status(500).json({ error: "Error streaming file" });
+        }
+      });
+    } catch (error: any) {
       console.error("Error downloading file:", error);
+      if (error?.message?.includes("not found") || error?.statusCode === 404) {
+        throw new ObjectNotFoundError();
+      }
       if (!res.headersSent) {
         res.status(500).json({ error: "Error downloading file" });
       }
