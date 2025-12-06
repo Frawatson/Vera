@@ -91,7 +91,7 @@ export default function Home() {
             <Button 
               size="lg" 
               className="bg-gold text-primary-foreground hover:bg-gold/90 text-lg h-14 px-12 rounded-full shadow-xl shadow-gold/20"
-              onClick={() => setLocation("/verify")}
+              onClick={() => window.location.href = "/api/login"}
               data-testid="button-get-started"
             >
               Get Started

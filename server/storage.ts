@@ -1,9 +1,10 @@
 import { db } from './db';
-import { users, connections, messages, reviews, type User, type InsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview } from '@shared/schema';
+import { users, connections, messages, reviews, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview } from '@shared/schema';
 import { eq, and, or, sql, desc, asc } from 'drizzle-orm';
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUsers(filters?: { minAge?: number; maxAge?: number; location?: string; interests?: string[] }): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
@@ -28,6 +29,24 @@ export class DrizzleStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
     return result[0];
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          email: userData.email,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          profileImageUrl: userData.profileImageUrl,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
@@ -86,26 +105,16 @@ export class DrizzleStorage implements IStorage {
   }
 
   async getConnections(userId: string, status?: string): Promise<Connection[]> {
-    let query = db.select().from(connections).where(
-      or(
-        eq(connections.requesterId, userId),
-        eq(connections.receiverId, userId)
-      )
+    const userCondition = or(
+      eq(connections.requesterId, userId),
+      eq(connections.receiverId, userId)
     );
     
-    if (status) {
-      query = query.where(
-        and(
-          or(
-            eq(connections.requesterId, userId),
-            eq(connections.receiverId, userId)
-          ),
-          eq(connections.status, status)
-        )
-      ) as any;
-    }
+    const whereCondition = status 
+      ? and(userCondition, eq(connections.status, status))
+      : userCondition;
     
-    return await query;
+    return await db.select().from(connections).where(whereCondition);
   }
 
   async updateConnectionStatus(id: string, status: string): Promise<Connection | undefined> {
