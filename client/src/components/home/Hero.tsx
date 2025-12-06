@@ -1,9 +1,12 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { useLocation } from "wouter";
 import heroBg from "@assets/generated_images/elegant_evening_social_mixer_for_dating_app_hero.png";
 
 export function Hero() {
+  const [, setLocation] = useLocation();
+  
   return (
     <section className="relative h-[90vh] min-h-[600px] w-full overflow-hidden bg-primary">
       {/* Background Image with Overlay */}
@@ -40,10 +43,21 @@ export function Hero() {
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 pt-4">
-            <Button size="lg" className="bg-gold text-primary-foreground hover:bg-gold/90 text-lg h-14 px-8 rounded-full">
+            <Button 
+              size="lg" 
+              className="bg-gold text-primary-foreground hover:bg-gold/90 text-lg h-14 px-8 rounded-full"
+              onClick={() => setLocation("/verify")}
+              data-testid="button-apply-membership"
+            >
               Apply for Membership
             </Button>
-            <Button size="lg" variant="outline" className="border-white/30 text-white hover:bg-white/10 text-lg h-14 px-8 rounded-full">
+            <Button 
+              size="lg" 
+              variant="outline" 
+              className="border-white/30 text-white hover:bg-white/10 text-lg h-14 px-8 rounded-full"
+              onClick={() => setLocation("/safety")}
+              data-testid="button-learn-more"
+            >
               Learn More
             </Button>
           </div>

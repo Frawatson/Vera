@@ -5,8 +5,20 @@ import { Features } from "@/components/home/Features";
 import { EVENTS } from "@/lib/mock-data";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Calendar } from "lucide-react";
+import { useLocation } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Home() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const handleReserveSpot = (eventTitle: string) => {
+    toast({
+      title: "Spot Reserved!",
+      description: `You've been added to the waitlist for "${eventTitle}". We'll notify you with details soon.`,
+    });
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -26,7 +38,12 @@ export default function Home() {
                   Skip the swiping. Meet pre-screened singles at our curated, high-end social events.
                 </p>
               </div>
-              <Button variant="outline" className="gap-2 border-primary text-primary hover:bg-primary hover:text-white">
+              <Button 
+                variant="outline" 
+                className="gap-2 border-primary text-primary hover:bg-primary hover:text-white"
+                onClick={() => setLocation("/discover")}
+                data-testid="button-view-all-events"
+              >
                 View All Events <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -48,7 +65,11 @@ export default function Home() {
                     <h3 className="font-serif text-3xl font-bold mb-2">{event.title}</h3>
                     <p className="text-white/80 mb-6">{event.location}</p>
                     <p className="text-white/70 text-sm line-clamp-2 mb-4">{event.description}</p>
-                    <Button className="w-full bg-white text-primary hover:bg-gold hover:text-white transition-colors">
+                    <Button 
+                      className="w-full bg-white text-primary hover:bg-gold hover:text-white transition-colors"
+                      onClick={() => handleReserveSpot(event.title)}
+                      data-testid={`button-reserve-spot-${event.id}`}
+                    >
                       Reserve Spot
                     </Button>
                   </div>
@@ -67,7 +88,12 @@ export default function Home() {
             <p className="text-xl text-white/80 mb-10 leading-relaxed">
               Join the community that values safety and authenticity. Verification takes less than 5 minutes.
             </p>
-            <Button size="lg" className="bg-gold text-primary-foreground hover:bg-gold/90 text-lg h-14 px-12 rounded-full shadow-xl shadow-gold/20">
+            <Button 
+              size="lg" 
+              className="bg-gold text-primary-foreground hover:bg-gold/90 text-lg h-14 px-12 rounded-full shadow-xl shadow-gold/20"
+              onClick={() => setLocation("/verify")}
+              data-testid="button-get-started"
+            >
               Get Started
             </Button>
             <p className="mt-6 text-sm text-white/40">
