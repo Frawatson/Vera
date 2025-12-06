@@ -4,8 +4,6 @@ import { storage } from "./storage";
 import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { objectStorageService } from "./objectStorage";
-import { setObjectAcl, canAccessObject } from "./objectAcl";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -112,51 +110,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting user:", error);
       res.status(500).json({ error: "Failed to delete user" });
-    }
-  });
-
-  app.post("/api/objects/upload-url", isAuthenticated, async (req: any, res) => {
-    try {
-      const { fileName, contentType } = req.body;
-      
-      if (!fileName || !contentType) {
-        return res.status(400).json({ error: "fileName and contentType are required" });
-      }
-      
-      const { url, objectPath } = await objectStorageService.getObjectEntityUploadURL(fileName, contentType);
-      
-      const userId = req.user.claims.sub;
-      setObjectAcl(objectPath, userId, "public");
-      
-      res.json({ url, objectPath });
-    } catch (error) {
-      console.error("Error generating upload URL:", error);
-      res.status(500).json({ error: "Failed to generate upload URL" });
-    }
-  });
-
-  app.get("/api/objects/*", async (req: any, res) => {
-    try {
-      const objectPath = req.params[0];
-      const userId = req.user?.claims?.sub || null;
-      
-      if (!canAccessObject(objectPath, userId)) {
-        return res.status(403).json({ error: "Access denied" });
-      }
-      
-      const { buffer, contentType } = await objectStorageService.downloadObject(objectPath);
-      
-      if (contentType) {
-        res.setHeader("Content-Type", contentType);
-      }
-      res.setHeader("Cache-Control", "public, max-age=31536000");
-      res.send(buffer);
-    } catch (error: any) {
-      if (error.message === "File not found") {
-        return res.status(404).json({ error: "File not found" });
-      }
-      console.error("Error serving file:", error);
-      res.status(500).json({ error: "Failed to serve file" });
     }
   });
 
