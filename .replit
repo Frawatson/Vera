@@ -53,3 +53,4 @@ defaultBucketID = "replit-objstore-ffc5bf64-3c81-4ce6-b3c6-87cb937d4507"
 [userenv.shared]
 PRIVATE_OBJECT_DIR = "/veraphotos"
 PUBLIC_OBJECT_SEARCH_PATHS = "/veraphotos"
+VAPID_PUBLIC_KEY = "BD-KTw5_QyNgphMjURb4fmaI-pMaHihkKxPh6_JkMPml1AHuKsH6aOlc0XSWGxNFF65sMquBJIzEXwJLnQ-HQlE"
