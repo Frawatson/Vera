@@ -1,9 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import type { ReactNode } from "react";
-import Uppy from "@uppy/core";
-import Dashboard from "@uppy/react/dashboard";
-import AwsS3 from "@uppy/aws-s3";
-import type { UploadResult } from "@uppy/core";
+import { useState, useRef, useCallback } from "react";
+import type { ReactNode, ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,88 +7,98 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
+import { Upload, X, Loader2 } from "lucide-react";
 
 interface ObjectUploaderProps {
-  maxNumberOfFiles?: number;
   maxFileSize?: number;
   allowedFileTypes?: string[];
-  onGetUploadParameters: () => Promise<{
-    method: "PUT";
-    url: string;
-  }>;
-  onComplete?: (
-    result: UploadResult<Record<string, unknown>, Record<string, unknown>>
-  ) => void;
+  onUpload: (file: File) => Promise<void>;
   buttonClassName?: string;
   buttonVariant?: "default" | "outline" | "ghost" | "secondary" | "destructive" | "link";
   children: ReactNode;
 }
 
 export function ObjectUploader({
-  maxNumberOfFiles = 1,
-  maxFileSize = 4718592,
+  maxFileSize = 5 * 1024 * 1024,
   allowedFileTypes = ["image/*"],
-  onGetUploadParameters,
-  onComplete,
+  onUpload,
   buttonClassName,
   buttonVariant = "default",
   children,
 }: ObjectUploaderProps) {
   const [showModal, setShowModal] = useState(false);
-  const onCompleteRef = useRef(onComplete);
-  const onGetUploadParametersRef = useRef(onGetUploadParameters);
-  
-  useEffect(() => {
-    onCompleteRef.current = onComplete;
-  }, [onComplete]);
-  
-  useEffect(() => {
-    onGetUploadParametersRef.current = onGetUploadParameters;
-  }, [onGetUploadParameters]);
-  
-  const [uppy] = useState(() => {
-    const instance = new Uppy({
-      restrictions: {
-        maxNumberOfFiles,
-        maxFileSize,
-        allowedFileTypes,
-      },
-      autoProceed: false,
-    })
-      .use(AwsS3, {
-        shouldUseMultipart: false,
-        getUploadParameters: () => onGetUploadParametersRef.current(),
-      });
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setError(null);
+
+    if (file.size > maxFileSize) {
+      setError(`File too large. Maximum size is ${Math.round(maxFileSize / 1024 / 1024)}MB`);
+      return;
+    }
+
+    const isValidType = allowedFileTypes.some(type => {
+      if (type.endsWith("/*")) {
+        return file.type.startsWith(type.replace("/*", "/"));
+      }
+      return file.type === type;
+    });
+
+    if (!isValidType) {
+      setError("Invalid file type");
+      return;
+    }
+
+    setSelectedFile(file);
     
-    return instance;
-  });
-  
-  useEffect(() => {
-    const handleComplete = (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
-      onCompleteRef.current?.(result);
-      setShowModal(false);
-      uppy.cancelAll();
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPreview(e.target?.result as string);
     };
-    
-    uppy.on("complete", handleComplete);
-    
-    return () => {
-      uppy.off("complete", handleComplete);
-    };
-  }, [uppy]);
-  
-  useEffect(() => {
-    return () => {
-      uppy.close();
-    };
-  }, [uppy]);
+    reader.readAsDataURL(file);
+  }, [maxFileSize, allowedFileTypes]);
+
+  const handleUpload = async () => {
+    if (!selectedFile) return;
+
+    setIsUploading(true);
+    setError(null);
+
+    try {
+      await onUpload(selectedFile);
+      handleClose();
+    } catch (err: any) {
+      setError(err.message || "Upload failed");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setShowModal(false);
+    setSelectedFile(null);
+    setPreview(null);
+    setError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
-      uppy.cancelAll();
+      handleClose();
+    } else {
+      setShowModal(true);
     }
-    setShowModal(open);
   };
 
   return (
@@ -107,20 +113,81 @@ export function ObjectUploader({
       </Button>
 
       <Dialog open={showModal} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Upload Photo</DialogTitle>
             <DialogDescription>
-              Select a photo from your device to upload. Max 4.5MB per file.
+              Select a photo from your device. Max {Math.round(maxFileSize / 1024 / 1024)}MB.
             </DialogDescription>
           </DialogHeader>
-          <Dashboard
-            uppy={uppy}
-            proudlyDisplayPoweredByUppy={false}
-            showProgressDetails={true}
-            note="Photos only. Max 4.5MB per file."
-            height={350}
-          />
+
+          <div className="space-y-4">
+            {!selectedFile ? (
+              <label 
+                className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted transition-colors"
+              >
+                <Upload className="h-10 w-10 text-muted-foreground mb-2" />
+                <span className="text-sm text-muted-foreground">Click to select a photo</span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={allowedFileTypes.join(",")}
+                  onChange={handleFileSelect}
+                  className="hidden"
+                  data-testid="input-file-upload"
+                />
+              </label>
+            ) : (
+              <div className="relative">
+                {preview && (
+                  <img 
+                    src={preview} 
+                    alt="Preview" 
+                    className="w-full h-48 object-cover rounded-lg"
+                  />
+                )}
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  className="absolute top-2 right-2 h-8 w-8"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setPreview(null);
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = "";
+                    }
+                  }}
+                  data-testid="button-remove-preview"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+
+            {error && (
+              <p className="text-sm text-destructive">{error}</p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={handleClose} disabled={isUploading}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleUpload} 
+              disabled={!selectedFile || isUploading}
+              data-testid="button-confirm-upload"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                "Upload"
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

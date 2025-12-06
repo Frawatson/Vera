@@ -175,37 +175,25 @@ export default function SettingsPage() {
     });
   };
 
-  const getUploadParameters = useCallback(async () => {
-    const response = await apiRequest("POST", "/api/objects/upload");
-    const data = await response.json();
-    return {
-      method: "PUT" as const,
-      url: data.url,
-    };
-  }, []);
-
-  const handleUploadComplete = useCallback(async (result: any) => {
+  const handlePhotoUpload = useCallback(async (file: File) => {
     if (!user?.id) return;
     
-    const successfulUploads = result.successful || [];
-    if (successfulUploads.length === 0) return;
+    const formData = new FormData();
+    formData.append("file", file);
     
-    setIsUploading(true);
-    try {
-      for (const file of successfulUploads) {
-        const uploadUrl = file.uploadURL || file.response?.uploadURL;
-        if (uploadUrl) {
-          await apiRequest("POST", "/api/photos/finalize", { uploadUrl });
-        }
-      }
-      
-      await queryClient.invalidateQueries({ queryKey: [`/api/users/${user.id}/photos`] });
-      toast({ title: "Photo Uploaded", description: "Your photo has been added successfully." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "Failed to save uploaded photo." });
-    } finally {
-      setIsUploading(false);
+    const response = await fetch("/api/photos/upload", {
+      method: "POST",
+      body: formData,
+      credentials: "include",
+    });
+    
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Upload failed");
     }
+    
+    await queryClient.invalidateQueries({ queryKey: [`/api/users/${user.id}/photos`] });
+    toast({ title: "Photo Uploaded", description: "Your photo has been added successfully." });
   }, [user?.id, toast]);
 
   const handleDeletePhoto = (photoId: string) => {
@@ -385,15 +373,13 @@ export default function SettingsPage() {
                     
                     <div className="flex gap-2">
                       <ObjectUploader
-                        maxNumberOfFiles={1}
-                        maxFileSize={4718592}
+                        maxFileSize={5 * 1024 * 1024}
                         allowedFileTypes={["image/*"]}
-                        onGetUploadParameters={getUploadParameters}
-                        onComplete={handleUploadComplete}
+                        onUpload={handlePhotoUpload}
                         buttonClassName="bg-gold text-primary hover:bg-gold/90"
                       >
                         <Upload className="h-4 w-4 mr-2" />
-                        {isUploading ? "Uploading..." : "Upload Photo"}
+                        Upload Photo
                       </ObjectUploader>
                     </div>
                     <p className="text-xs text-muted-foreground">
