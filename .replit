@@ -18,10 +18,6 @@ externalPort = 80
 localPort = 38005
 externalPort = 3000
 
-[[ports]]
-localPort = 41039
-externalPort = 3001
-
 [env]
 PORT = "5000"
 
@@ -48,3 +44,6 @@ waitForPort = 5000
 
 [agent]
 mockupState = "FULLSTACK"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-ffc5bf64-3c81-4ce6-b3c6-87cb937d4507"
