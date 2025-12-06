@@ -36,9 +36,15 @@ export async function registerRoutes(
 
   app.get("/api/users/discover", isAuthenticated, async (req: any, res) => {
     try {
-      const currentUser = req.user;
-      if (!currentUser) {
+      const sessionUser = req.user;
+      if (!sessionUser) {
         return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Fetch fresh user data from database to get latest preferences
+      const currentUser = await storage.getUser(sessionUser.id);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
       }
 
       const { minAge, maxAge } = req.query;
