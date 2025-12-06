@@ -5,6 +5,10 @@ import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertRe
 import { fromError } from "zod-validation-error";
 import { setupAuth, isAuthenticated } from "./customAuth";
 import { z } from "zod";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { ObjectPermission } from "./objectAcl";
+
+const objectStorageService = new ObjectStorageService();
 
 export async function registerRoutes(
   httpServer: Server,
@@ -466,6 +470,78 @@ export async function registerRoutes(
       }
       console.error("Error reporting user:", error);
       res.status(500).json({ error: "Failed to report user" });
+    }
+  });
+
+  // Object Storage Routes
+  
+  // Get presigned upload URL for photos
+  app.post("/api/objects/upload", isAuthenticated, async (req: any, res) => {
+    try {
+      const url = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ method: "PUT", url });
+    } catch (error) {
+      console.error("Error getting upload URL:", error);
+      res.status(500).json({ error: "Failed to get upload URL. Make sure object storage is configured." });
+    }
+  });
+
+  // Serve uploaded objects
+  app.get("/objects/*", async (req: any, res) => {
+    try {
+      const objectPath = req.path;
+      const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
+      
+      const userId = req.user?.id;
+      const canAccess = await objectStorageService.canAccessObjectEntity({
+        userId,
+        objectFile,
+        requestedPermission: ObjectPermission.READ,
+      });
+      
+      if (!canAccess) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      await objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) {
+        return res.status(404).json({ error: "Object not found" });
+      }
+      console.error("Error serving object:", error);
+      res.status(500).json({ error: "Failed to serve object" });
+    }
+  });
+
+  // Set photo ACL policy after upload
+  app.post("/api/photos/finalize", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const { uploadUrl } = req.body;
+      
+      if (!uploadUrl) {
+        return res.status(400).json({ error: "uploadUrl is required" });
+      }
+      
+      const normalizedPath = await objectStorageService.trySetObjectEntityAclPolicy(
+        uploadUrl,
+        {
+          owner: currentUserId,
+          visibility: "public",
+        }
+      );
+      
+      // Add to user photos
+      const photo = await storage.addUserPhoto({
+        userId: currentUserId,
+        url: normalizedPath,
+        isPrimary: false,
+      });
+      
+      res.status(201).json(photo);
+    } catch (error) {
+      console.error("Error finalizing photo:", error);
+      res.status(500).json({ error: "Failed to finalize photo upload" });
     }
   });
 

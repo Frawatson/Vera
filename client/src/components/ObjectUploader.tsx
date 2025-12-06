@@ -1,12 +1,17 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import Uppy from "@uppy/core";
-import { DashboardModal } from "@uppy/react";
-import "@uppy/core/dist/style.min.css";
-import "@uppy/dashboard/dist/style.min.css";
+import Dashboard from "@uppy/react/dashboard";
 import AwsS3 from "@uppy/aws-s3";
 import type { UploadResult } from "@uppy/core";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 interface ObjectUploaderProps {
   maxNumberOfFiles?: number;
@@ -26,7 +31,7 @@ interface ObjectUploaderProps {
 
 export function ObjectUploader({
   maxNumberOfFiles = 1,
-  maxFileSize = 10485760,
+  maxFileSize = 4718592,
   allowedFileTypes = ["image/*"],
   onGetUploadParameters,
   onComplete,
@@ -35,8 +40,19 @@ export function ObjectUploader({
   children,
 }: ObjectUploaderProps) {
   const [showModal, setShowModal] = useState(false);
-  const [uppy] = useState(() =>
-    new Uppy({
+  const onCompleteRef = useRef(onComplete);
+  const onGetUploadParametersRef = useRef(onGetUploadParameters);
+  
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+  
+  useEffect(() => {
+    onGetUploadParametersRef.current = onGetUploadParameters;
+  }, [onGetUploadParameters]);
+  
+  const [uppy] = useState(() => {
+    const instance = new Uppy({
       restrictions: {
         maxNumberOfFiles,
         maxFileSize,
@@ -46,13 +62,38 @@ export function ObjectUploader({
     })
       .use(AwsS3, {
         shouldUseMultipart: false,
-        getUploadParameters: onGetUploadParameters,
-      })
-      .on("complete", (result) => {
-        onComplete?.(result);
-        setShowModal(false);
-      })
-  );
+        getUploadParameters: () => onGetUploadParametersRef.current(),
+      });
+    
+    return instance;
+  });
+  
+  useEffect(() => {
+    const handleComplete = (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+      onCompleteRef.current?.(result);
+      setShowModal(false);
+      uppy.cancelAll();
+    };
+    
+    uppy.on("complete", handleComplete);
+    
+    return () => {
+      uppy.off("complete", handleComplete);
+    };
+  }, [uppy]);
+  
+  useEffect(() => {
+    return () => {
+      uppy.close();
+    };
+  }, [uppy]);
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      uppy.cancelAll();
+    }
+    setShowModal(open);
+  };
 
   return (
     <div>
@@ -60,18 +101,28 @@ export function ObjectUploader({
         onClick={() => setShowModal(true)} 
         className={buttonClassName}
         variant={buttonVariant}
+        data-testid="button-upload-photo"
       >
         {children}
       </Button>
 
-      <DashboardModal
-        uppy={uppy}
-        open={showModal}
-        onRequestClose={() => setShowModal(false)}
-        proudlyDisplayPoweredByUppy={false}
-        showProgressDetails={true}
-        note="Photos only. Max 10MB per file."
-      />
+      <Dialog open={showModal} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Upload Photo</DialogTitle>
+            <DialogDescription>
+              Select a photo from your device to upload. Max 4.5MB per file.
+            </DialogDescription>
+          </DialogHeader>
+          <Dashboard
+            uppy={uppy}
+            proudlyDisplayPoweredByUppy={false}
+            showProgressDetails={true}
+            note="Photos only. Max 4.5MB per file."
+            height={350}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

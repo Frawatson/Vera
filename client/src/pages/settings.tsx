@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
-  User, Settings, Shield, LogOut, Trash2, Camera, 
+  User, Settings, Shield, LogOut, Trash2, Camera, Upload,
   Check, MapPin, Heart, Bell, Eye, Lock, AlertTriangle, Plus, Star, X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Navbar } from "@/components/layout/Navbar";
 import { useUserPhotos, useAddPhoto, useDeletePhoto, useSetPrimaryPhoto } from "@/lib/api";
+import { ObjectUploader } from "@/components/ObjectUploader";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,7 +46,7 @@ export default function SettingsPage() {
   const { user, isLoading } = useAuth();
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
-  const [newPhotoUrl, setNewPhotoUrl] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
   
   const { data: photos = [], isLoading: photosLoading } = useUserPhotos(user?.id);
   const addPhoto = useAddPhoto();
@@ -174,22 +175,38 @@ export default function SettingsPage() {
     });
   };
 
-  const handleAddPhoto = () => {
-    if (!user?.id || !newPhotoUrl.trim()) return;
+  const getUploadParameters = useCallback(async () => {
+    const response = await apiRequest("POST", "/api/objects/upload");
+    const data = await response.json();
+    return {
+      method: "PUT" as const,
+      url: data.url,
+    };
+  }, []);
+
+  const handleUploadComplete = useCallback(async (result: any) => {
+    if (!user?.id) return;
     
-    addPhoto.mutate(
-      { userId: user.id, url: newPhotoUrl.trim() },
-      {
-        onSuccess: () => {
-          setNewPhotoUrl("");
-          toast({ title: "Photo Added", description: "Your photo has been added successfully." });
-        },
-        onError: () => {
-          toast({ variant: "destructive", title: "Error", description: "Failed to add photo." });
-        },
+    const successfulUploads = result.successful || [];
+    if (successfulUploads.length === 0) return;
+    
+    setIsUploading(true);
+    try {
+      for (const file of successfulUploads) {
+        const uploadUrl = file.uploadURL || file.response?.uploadURL;
+        if (uploadUrl) {
+          await apiRequest("POST", "/api/photos/finalize", { uploadUrl });
+        }
       }
-    );
-  };
+      
+      await queryClient.invalidateQueries({ queryKey: [`/api/users/${user.id}/photos`] });
+      toast({ title: "Photo Uploaded", description: "Your photo has been added successfully." });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to save uploaded photo." });
+    } finally {
+      setIsUploading(false);
+    }
+  }, [user?.id, toast]);
 
   const handleDeletePhoto = (photoId: string) => {
     if (!user?.id) return;
@@ -367,22 +384,17 @@ export default function SettingsPage() {
                     </div>
                     
                     <div className="flex gap-2">
-                      <Input
-                        placeholder="Paste image URL"
-                        value={newPhotoUrl}
-                        onChange={(e) => setNewPhotoUrl(e.target.value)}
-                        className="flex-1"
-                        data-testid="input-new-photo-url"
-                      />
-                      <Button
-                        onClick={handleAddPhoto}
-                        disabled={!newPhotoUrl.trim() || addPhoto.isPending}
-                        className="bg-gold text-primary hover:bg-gold/90"
-                        data-testid="button-add-photo"
+                      <ObjectUploader
+                        maxNumberOfFiles={1}
+                        maxFileSize={4718592}
+                        allowedFileTypes={["image/*"]}
+                        onGetUploadParameters={getUploadParameters}
+                        onComplete={handleUploadComplete}
+                        buttonClassName="bg-gold text-primary hover:bg-gold/90"
                       >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Photo
-                      </Button>
+                        <Upload className="h-4 w-4 mr-2" />
+                        {isUploading ? "Uploading..." : "Upload Photo"}
+                      </ObjectUploader>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       You can add up to 6 photos. Click the star icon to set a photo as your primary profile picture.
