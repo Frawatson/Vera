@@ -1,12 +1,13 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema, insertUserReportSchema } from "@shared/schema";
+import { insertUserSchema, insertConnectionSchema, insertMessageSchema, insertReviewSchema, insertUserPhotoSchema, insertUserReportSchema, insertPushSubscriptionSchema } from "@shared/schema";
 import { fromError } from "zod-validation-error";
 import { setupAuth, isAuthenticated } from "./customAuth";
 import { z } from "zod";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import multer from "multer";
+import { getVapidPublicKey, sendNewMessageNotification, sendConnectionRequestNotification, sendConnectionAcceptedNotification } from "./push";
 
 const objectStorageService = new ObjectStorageService();
 const upload = multer({ 
@@ -156,6 +157,16 @@ export async function registerRoutes(
         receiverId,
         status: "pending",
       });
+      
+      // Send push notification to receiver
+      const requester = await storage.getUser(currentUserId);
+      if (requester) {
+        sendConnectionRequestNotification(
+          receiverId,
+          requester.name || requester.firstName || 'Someone'
+        ).catch(err => console.error('Push notification error:', err));
+      }
+      
       res.status(201).json(connection);
     } catch (error: any) {
       console.error("Error creating connection:", error);
@@ -217,6 +228,18 @@ export async function registerRoutes(
       }
       
       const connection = await storage.updateConnectionStatus(req.params.id, status);
+      
+      // Send push notification to requester if connection was accepted
+      if (status === 'accepted') {
+        const accepter = await storage.getUser(currentUserId);
+        if (accepter) {
+          sendConnectionAcceptedNotification(
+            existingConnection.requesterId,
+            accepter.name || accepter.firstName || 'Someone'
+          ).catch(err => console.error('Push notification error:', err));
+        }
+      }
+      
       res.json(connection);
     } catch (error) {
       console.error("Error updating connection:", error);
@@ -224,10 +247,37 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/messages", async (req, res) => {
+  app.post("/api/messages", isAuthenticated, async (req: any, res) => {
     try {
-      const validatedData = insertMessageSchema.parse(req.body);
+      const currentUserId = req.user?.id;
+      if (!currentUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { receiverId, content } = req.body;
+      if (!receiverId || !content) {
+        return res.status(400).json({ error: "receiverId and content are required" });
+      }
+      
+      const messageData = {
+        senderId: currentUserId,
+        receiverId,
+        content,
+      };
+      
+      const validatedData = insertMessageSchema.parse(messageData);
       const message = await storage.createMessage(validatedData);
+      
+      // Send push notification to receiver
+      const sender = await storage.getUser(currentUserId);
+      if (sender) {
+        sendNewMessageNotification(
+          receiverId,
+          sender.name || sender.firstName || 'Someone',
+          content
+        ).catch(err => console.error('Push notification error:', err));
+      }
+      
       res.status(201).json(message);
     } catch (error: any) {
       if (error.name === 'ZodError') {
@@ -474,6 +524,65 @@ export async function registerRoutes(
       }
       console.error("Error reporting user:", error);
       res.status(500).json({ error: "Failed to report user" });
+    }
+  });
+
+  // Push Notification Routes
+  
+  // Get VAPID public key
+  app.get("/api/push/vapid-public-key", (req, res) => {
+    const key = getVapidPublicKey();
+    if (!key) {
+      return res.status(500).json({ error: "VAPID keys not configured" });
+    }
+    res.json({ publicKey: key });
+  });
+
+  // Subscribe to push notifications
+  app.post("/api/push/subscribe", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      if (!currentUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { endpoint, keys } = req.body;
+      
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        return res.status(400).json({ error: "Invalid subscription data" });
+      }
+      
+      // Create subscription data with server-provided userId
+      const subscriptionData = {
+        userId: currentUserId,
+        endpoint,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
+      };
+      
+      const subscription = await storage.savePushSubscription(subscriptionData);
+      
+      res.status(201).json({ success: true, id: subscription.id });
+    } catch (error) {
+      console.error("Error saving push subscription:", error);
+      res.status(500).json({ error: "Failed to save subscription" });
+    }
+  });
+
+  // Unsubscribe from push notifications
+  app.post("/api/push/unsubscribe", isAuthenticated, async (req: any, res) => {
+    try {
+      const { endpoint } = req.body;
+      
+      if (!endpoint) {
+        return res.status(400).json({ error: "Endpoint is required" });
+      }
+      
+      await storage.deletePushSubscription(endpoint);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing push subscription:", error);
+      res.status(500).json({ error: "Failed to remove subscription" });
     }
   });
 

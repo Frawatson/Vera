@@ -1,5 +1,5 @@
 import { db } from './db';
-import { users, connections, messages, reviews, userPhotos, blockedUsers, userReports, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto, type BlockedUser, type InsertBlockedUser, type UserReport, type InsertUserReport } from '@shared/schema';
+import { users, connections, messages, reviews, userPhotos, blockedUsers, userReports, pushSubscriptions, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto, type BlockedUser, type InsertBlockedUser, type UserReport, type InsertUserReport, type PushSubscription, type InsertPushSubscription } from '@shared/schema';
 import { eq, and, or, sql, desc, asc, ne, notInArray } from 'drizzle-orm';
 
 export interface DiscoveryFilters {
@@ -58,6 +58,10 @@ export interface IStorage {
   
   createReport(report: InsertUserReport): Promise<UserReport>;
   getReportsByReporter(reporterId: string): Promise<UserReport[]>;
+  
+  savePushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription>;
+  getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
+  deletePushSubscription(endpoint: string): Promise<boolean>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -470,6 +474,26 @@ export class DrizzleStorage implements IStorage {
     return await db.select().from(userReports)
       .where(eq(userReports.reporterId, reporterId))
       .orderBy(desc(userReports.createdAt));
+  }
+
+  async savePushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription> {
+    // Delete any existing subscription with same endpoint
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, subscription.endpoint));
+    
+    const result = await db.insert(pushSubscriptions).values(subscription).returning();
+    return result[0];
+  }
+
+  async getPushSubscriptions(userId: string): Promise<PushSubscription[]> {
+    return await db.select().from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId));
+  }
+
+  async deletePushSubscription(endpoint: string): Promise<boolean> {
+    const result = await db.delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .returning();
+    return result.length > 0;
   }
 }
 

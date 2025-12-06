@@ -21,6 +21,13 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Navbar } from "@/components/layout/Navbar";
 import { useUserPhotos, useAddPhoto, useDeletePhoto, useSetPrimaryPhoto } from "@/lib/api";
 import { ObjectUploader } from "@/components/ObjectUploader";
+import { 
+  isPushSupported, 
+  checkPushSubscription, 
+  subscribeToPush, 
+  unsubscribeFromPush,
+  requestNotificationPermission 
+} from "@/lib/push-notifications";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,7 +78,58 @@ export default function SettingsPage() {
     profileVisibility: "everyone",
   });
 
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+
   const formInitializedRef = useRef(false);
+
+  // Check push notification support and subscription status
+  useEffect(() => {
+    const checkPush = async () => {
+      if (isPushSupported()) {
+        setPushSupported(true);
+        const isSubscribed = await checkPushSubscription();
+        setPreferences(prev => ({ ...prev, pushNotifications: isSubscribed }));
+      }
+    };
+    checkPush();
+  }, []);
+
+  const handlePushToggle = async (enabled: boolean) => {
+    if (!pushSupported) return;
+    
+    setPushLoading(true);
+    try {
+      if (enabled) {
+        const permission = await requestNotificationPermission();
+        if (permission !== 'granted') {
+          toast({ 
+            variant: "destructive", 
+            title: "Permission Denied", 
+            description: "Please enable notifications in your browser settings." 
+          });
+          setPushLoading(false);
+          return;
+        }
+        
+        const subscription = await subscribeToPush();
+        if (subscription) {
+          setPreferences(prev => ({ ...prev, pushNotifications: true }));
+          toast({ title: "Push Notifications Enabled", description: "You'll receive instant alerts." });
+        } else {
+          toast({ variant: "destructive", title: "Error", description: "Failed to enable push notifications." });
+        }
+      } else {
+        await unsubscribeFromPush();
+        setPreferences(prev => ({ ...prev, pushNotifications: false }));
+        toast({ title: "Push Notifications Disabled", description: "You won't receive push alerts." });
+      }
+    } catch (error) {
+      console.error('Push toggle error:', error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to update push notifications." });
+    }
+    setPushLoading(false);
+  };
 
   useEffect(() => {
     if (user && !formInitializedRef.current) {
@@ -564,14 +622,15 @@ export default function SettingsPage() {
                   <div>
                     <Label>Push Notifications</Label>
                     <p className="text-sm text-muted-foreground">
-                      Get instant alerts for new matches and messages
+                      {pushSupported 
+                        ? "Get instant alerts for new matches and messages"
+                        : "Push notifications are not supported in this browser"}
                     </p>
                   </div>
                   <Switch
                     checked={preferences.pushNotifications}
-                    onCheckedChange={(checked) => 
-                      setPreferences(prev => ({ ...prev, pushNotifications: checked }))
-                    }
+                    onCheckedChange={handlePushToggle}
+                    disabled={!pushSupported || pushLoading}
                     data-testid="switch-push-notifications"
                   />
                 </div>
