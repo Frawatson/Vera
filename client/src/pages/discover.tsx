@@ -44,15 +44,16 @@ export default function Discover() {
     return users
       .filter(user => user.id !== currentUserId)
       .filter(user => {
-        const matchesSearch = 
-          user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          user.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          user.interests?.some(i => i.toLowerCase().includes(searchQuery.toLowerCase())) ||
-          user.bio.toLowerCase().includes(searchQuery.toLowerCase());
+        const query = searchQuery.toLowerCase();
+        const matchesSearch = !searchQuery || 
+          (user.name?.toLowerCase().includes(query)) ||
+          (user.location?.toLowerCase().includes(query)) ||
+          (user.interests?.some(i => i?.toLowerCase().includes(query))) ||
+          (user.bio?.toLowerCase().includes(query));
 
         const matchesPremier = filters.premierOnly ? user.isPremier : true;
         const matchesVerified = filters.verifiedOnly ? user.verified : true;
-        const matchesRating = user.safetyRating >= filters.minRating;
+        const matchesRating = (user.safetyRating || 0) >= filters.minRating;
 
         return matchesSearch && matchesPremier && matchesVerified && matchesRating;
       });
