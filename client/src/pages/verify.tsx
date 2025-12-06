@@ -315,7 +315,7 @@ export default function Verify() {
         description: "We are processing your verification. This may take a few moments.",
       });
       
-      setLocation("/profile");
+      setLocation(`/profile/${user?.id}`);
     } catch (error) {
       toast({
         title: "Submission Failed",
