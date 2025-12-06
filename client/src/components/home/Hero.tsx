@@ -46,7 +46,7 @@ export function Hero() {
             <Button 
               size="lg" 
               className="bg-gold text-primary-foreground hover:bg-gold/90 text-lg h-14 px-8 rounded-full"
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => setLocation("/signup")}
               data-testid="button-apply-membership"
             >
               Apply for Membership
