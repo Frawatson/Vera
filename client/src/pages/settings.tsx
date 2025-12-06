@@ -429,7 +429,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="gender">I am</Label>
-                    <Select value={formData.gender} onValueChange={(value) => updateField("gender", value)}>
+                    <Select value={formData.gender || undefined} onValueChange={(value) => updateField("gender", value)}>
                       <SelectTrigger className="mt-1" data-testid="select-gender">
                         <SelectValue placeholder="Select your gender" />
                       </SelectTrigger>
@@ -443,7 +443,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <Label htmlFor="genderPreference">Looking for</Label>
-                    <Select value={formData.genderPreference} onValueChange={(value) => updateField("genderPreference", value)}>
+                    <Select value={formData.genderPreference || undefined} onValueChange={(value) => updateField("genderPreference", value)}>
                       <SelectTrigger className="mt-1" data-testid="select-gender-preference">
                         <SelectValue placeholder="Select preference" />
                       </SelectTrigger>

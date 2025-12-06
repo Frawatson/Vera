@@ -2,7 +2,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ShieldCheck, Crown, Heart, Check, MessageCircle, Clock } from "lucide-react";
-import { motion } from "framer-motion";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import type { User } from "@shared/schema";
@@ -35,10 +34,8 @@ export function ProfileCard({ user, onConnect, connectionStatus = "none" }: Prof
   };
 
   return (
-    <motion.div
-      whileHover={{ y: -5 }}
-      transition={{ duration: 0.2 }}
-      className="h-full cursor-pointer"
+    <div
+      className="h-full cursor-pointer hover:-translate-y-1 transition-transform duration-200"
       onClick={handleCardClick}
       data-testid={`card-profile-${user.id}`}
     >
@@ -126,6 +123,6 @@ export function ProfileCard({ user, onConnect, connectionStatus = "none" }: Prof
           </Button>
         </CardFooter>
       </Card>
-    </motion.div>
+    </div>
   );
 }

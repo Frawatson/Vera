@@ -58,15 +58,18 @@ export function useDiscoveryUsers(filters?: {
 
 // Connection API hooks
 export function useConnections(userId: string | undefined, status?: string) {
-  const params = new URLSearchParams();
-  if (userId) params.append("userId", userId);
-  if (status) params.append("status", status);
-
-  const queryString = params.toString();
-  const url = `/api/connections?${queryString}`;
-
   return useQuery<Connection[]>({
-    queryKey: [url],
+    queryKey: ["/api/connections", userId, status],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (userId) params.append("userId", userId);
+      if (status) params.append("status", status);
+      const queryString = params.toString();
+      const url = `/api/connections?${queryString}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch connections");
+      return res.json();
+    },
     enabled: !!userId,
   });
 }

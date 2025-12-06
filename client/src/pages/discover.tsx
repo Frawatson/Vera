@@ -25,7 +25,7 @@ export default function Discover() {
   const [isMembershipOpen, setIsMembershipOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const currentUserId = user?.id;
 
   // Search & Filter State
@@ -40,6 +40,15 @@ export default function Discover() {
   const { data: discoveryUsers = [], isLoading } = useDiscoveryUsers();
   const { data: connections = [] } = useConnections(currentUserId);
   const createConnection = useCreateConnection();
+  
+  // Wait for auth to load before rendering
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
 
   // Get connection status for a user
   const getConnectionStatus = (userId: string): "none" | "pending" | "accepted" | "rejected" => {
