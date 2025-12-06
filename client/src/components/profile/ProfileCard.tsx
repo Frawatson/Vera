@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { ShieldCheck, Crown, Heart, Check } from "lucide-react";
+import { ShieldCheck, Crown, Heart, Check, MessageCircle, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { useLocation } from "wouter";
@@ -10,19 +10,25 @@ import type { User } from "@shared/schema";
 interface ProfileCardProps {
   user: User;
   onConnect?: (userId: string) => void;
+  connectionStatus?: "none" | "pending" | "accepted" | "rejected";
 }
 
-export function ProfileCard({ user, onConnect }: ProfileCardProps) {
-  const [isConnected, setIsConnected] = useState(false);
+export function ProfileCard({ user, onConnect, connectionStatus = "none" }: ProfileCardProps) {
+  const [justRequested, setJustRequested] = useState(false);
   const [, setLocation] = useLocation();
 
   const handleConnect = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsConnected(true);
-    if (onConnect) {
-      onConnect(user.id);
+    if (connectionStatus === "none" && !justRequested) {
+      setJustRequested(true);
+      if (onConnect) {
+        onConnect(user.id);
+      }
     }
   };
+
+  const isConnected = connectionStatus === "accepted";
+  const isPending = connectionStatus === "pending" || justRequested;
 
   const handleCardClick = () => {
     setLocation(`/profile/${user.id}`);
@@ -96,15 +102,21 @@ export function ProfileCard({ user, onConnect }: ProfileCardProps) {
             className={`w-full transition-all duration-300 ${
               isConnected 
                 ? "bg-emerald-500 hover:bg-emerald-600 text-white" 
-                : "bg-primary text-primary-foreground hover:bg-primary/90"
+                : isPending
+                  ? "bg-amber-500 hover:bg-amber-600 text-white"
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
             }`}
-            onClick={handleConnect}
-            disabled={isConnected}
+            onClick={isConnected ? () => setLocation("/chat") : handleConnect}
+            disabled={isPending}
             data-testid={`button-connect-${user.id}`}
           >
             {isConnected ? (
               <>
-                <Check className="mr-2 h-4 w-4" /> Request Sent
+                <MessageCircle className="mr-2 h-4 w-4" /> Message
+              </>
+            ) : isPending ? (
+              <>
+                <Clock className="mr-2 h-4 w-4" /> Request Pending
               </>
             ) : (
               <>

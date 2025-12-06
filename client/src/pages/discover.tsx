@@ -17,14 +17,16 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { useUsers, useCreateConnection } from "@/lib/api";
-import { getCurrentUserId } from "@/lib/current-user";
+import { useUsers, useCreateConnection, useConnections } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function Discover() {
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isMembershipOpen, setIsMembershipOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const currentUserId = user?.id;
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -34,10 +36,20 @@ export default function Discover() {
     minRating: 0,
   });
 
-  // Fetch users from API
+  // Fetch users and connections from API
   const { data: users = [], isLoading } = useUsers();
+  const { data: connections = [] } = useConnections(currentUserId);
   const createConnection = useCreateConnection();
-  const currentUserId = getCurrentUserId();
+
+  // Get connection status for a user
+  const getConnectionStatus = (userId: string): "none" | "pending" | "accepted" | "rejected" => {
+    const connection = connections.find(
+      c => (c.requesterId === currentUserId && c.receiverId === userId) ||
+           (c.receiverId === currentUserId && c.requesterId === userId)
+    );
+    if (!connection) return "none";
+    return connection.status as "pending" | "accepted" | "rejected";
+  };
 
   // Filter out current user and apply search/filters
   const filteredUsers = useMemo(() => {
@@ -60,6 +72,7 @@ export default function Discover() {
   }, [searchQuery, filters, users, currentUserId]);
 
   const handleConnect = (userId: string) => {
+    if (!currentUserId) return;
     createConnection.mutate(
       {
         requesterId: currentUserId,
@@ -181,9 +194,13 @@ export default function Discover() {
             </div>
           ) : filteredUsers.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-              {filteredUsers.map((user) => (
-                <div key={user.id} className="h-full">
-                   <ProfileCard user={user} onConnect={handleConnect} />
+              {filteredUsers.map((profileUser) => (
+                <div key={profileUser.id} className="h-full">
+                   <ProfileCard 
+                     user={profileUser} 
+                     onConnect={handleConnect}
+                     connectionStatus={getConnectionStatus(profileUser.id)}
+                   />
                 </div>
               ))}
             </div>
