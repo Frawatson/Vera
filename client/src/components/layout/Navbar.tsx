@@ -414,6 +414,20 @@ export function Navbar() {
                     </Link>
                     
                     <div className="pt-4 border-t space-y-3">
+                      <Link 
+                        href="/verify"
+                        onClick={() => setIsOpen(false)}
+                        className="block"
+                      >
+                        <Button 
+                          variant="outline"
+                          className="w-full border-primary text-primary hover:bg-primary hover:text-white"
+                          data-testid="button-mobile-get-verified"
+                        >
+                          <Shield className="h-4 w-4 mr-2" />
+                          Get Verified
+                        </Button>
+                      </Link>
                       <Button 
                         className="w-full bg-primary text-primary-foreground"
                         onClick={() => {
@@ -442,6 +456,20 @@ export function Navbar() {
                 
                 {!isAuthenticated && (
                   <div className="space-y-3">
+                    <Link 
+                      href="/verify"
+                      onClick={() => setIsOpen(false)}
+                      className="block"
+                    >
+                      <Button 
+                        variant="outline"
+                        className="w-full border-gold text-gold hover:bg-gold hover:text-primary"
+                        data-testid="button-mobile-get-verified-public"
+                      >
+                        <Shield className="h-4 w-4 mr-2" />
+                        Get Verified
+                      </Button>
+                    </Link>
                     <Link 
                       href="/login"
                       onClick={() => setIsOpen(false)}

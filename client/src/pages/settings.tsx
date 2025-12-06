@@ -81,12 +81,24 @@ export default function SettingsPage() {
   const [pushSupported, setPushSupported] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
   const [pushBlocked, setPushBlocked] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
 
   const formInitializedRef = useRef(false);
 
   // Check push notification support and subscription status
   useEffect(() => {
     const checkPush = async () => {
+      // Detect iOS
+      const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      setIsIOS(iOS);
+      
+      // Check if running as installed PWA
+      const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as any).standalone === true;
+      setIsStandalone(standalone);
+      
       if (isPushSupported()) {
         setPushSupported(true);
         // Check if permission is blocked
@@ -607,6 +619,20 @@ export default function SettingsPage() {
           </TabsContent>
 
           <TabsContent value="preferences" className="space-y-6">
+            {isIOS && !isStandalone && (
+              <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4" data-testid="ios-pwa-banner">
+                <div className="flex items-start gap-3">
+                  <Bell className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-blue-700 dark:text-blue-400">Enable Push Notifications on iPhone</p>
+                    <p className="text-sm text-blue-600 dark:text-blue-500 mt-1">
+                      To receive instant alerts on iOS, tap the Share button at the bottom of Safari, then select "Add to Home Screen". After that, open Vera from your home screen to enable push notifications.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -637,9 +663,11 @@ export default function SettingsPage() {
                     <Label>Push Notifications</Label>
                     <p className="text-sm text-muted-foreground">
                       {!pushSupported 
-                        ? "Push notifications are not supported in this browser"
+                        ? (isIOS && !isStandalone
+                          ? "Add this app to your home screen first (see above)"
+                          : "Push notifications are not supported in this browser")
                         : pushBlocked
-                        ? "Notifications are blocked. Please enable them in your browser settings (click the lock icon in the address bar)."
+                        ? "Notifications are blocked. Please enable them in your browser settings."
                         : "Get instant alerts for new matches and messages"}
                     </p>
                   </div>
