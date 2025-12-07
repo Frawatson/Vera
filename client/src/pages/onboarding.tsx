@@ -21,6 +21,12 @@ const INTEREST_OPTIONS = [
   "Technology", "Fashion", "Sports", "Meditation"
 ];
 
+const GENDER_OPTIONS = [
+  { value: "male", label: "Man" },
+  { value: "female", label: "Woman" },
+  { value: "non-binary", label: "Non-binary" },
+];
+
 const STEPS = [
   { id: 1, title: "Basic Info", icon: User, description: "Name & age" },
   { id: 2, title: "About You", icon: Heart, description: "Location & bio" },
@@ -40,6 +46,7 @@ export default function Onboarding() {
   const [formData, setFormData] = useState({
     name: "",
     age: "",
+    gender: "",
     location: "",
     bio: "",
     interests: [] as string[],
@@ -127,6 +134,7 @@ export default function Onboarding() {
           ? `${user.firstName} ${user.lastName}` 
           : user.firstName || prev.name),
         age: user.age?.toString() || prev.age,
+        gender: user.gender || prev.gender,
         location: user.location || prev.location,
         bio: user.bio || prev.bio,
         interests: user.interests?.length ? user.interests : prev.interests,
@@ -187,6 +195,9 @@ export default function Onboarding() {
         } else if (parseInt(formData.age) > 120) {
           newErrors.age = "Please enter a valid age";
         }
+        if (!formData.gender) {
+          newErrors.gender = "Please select your gender";
+        }
         break;
       case 2:
         if (!formData.location.trim()) {
@@ -212,7 +223,7 @@ export default function Onboarding() {
   const canProceed = () => {
     switch (currentStep) {
       case 1:
-        return formData.name.trim() && formData.age && parseInt(formData.age) >= 18 && parseInt(formData.age) <= 120;
+        return formData.name.trim() && formData.age && parseInt(formData.age) >= 18 && parseInt(formData.age) <= 120 && formData.gender;
       case 2:
         return formData.location.trim() && formData.bio.trim().length >= 20;
       case 3:
@@ -240,6 +251,7 @@ export default function Onboarding() {
       await apiRequest("PATCH", `/api/users/${user.id}`, {
         name: formData.name,
         age: parseInt(formData.age),
+        gender: formData.gender,
         location: formData.location,
         bio: formData.bio,
         interests: formData.interests,
@@ -342,6 +354,36 @@ export default function Onboarding() {
                   data-testid="input-age"
                 />
                 <p className="text-xs text-muted-foreground mt-1">You must be 18 or older to use Vera</p>
+              </div>
+              
+              <div>
+                <Label className="flex items-center justify-between mb-2">
+                  <span>I am a</span>
+                  {errors.gender && (
+                    <span className="text-destructive text-xs flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.gender}
+                    </span>
+                  )}
+                </Label>
+                <div className="flex gap-2">
+                  {GENDER_OPTIONS.map((option) => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      variant={formData.gender === option.value ? "default" : "outline"}
+                      className={`flex-1 ${
+                        formData.gender === option.value
+                          ? "bg-gold text-primary hover:bg-gold/90"
+                          : "hover:border-gold hover:text-gold"
+                      }`}
+                      onClick={() => updateField("gender", option.value)}
+                      data-testid={`button-gender-${option.value}`}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </div>
           </motion.div>
