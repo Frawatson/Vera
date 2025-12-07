@@ -24,14 +24,18 @@ export function ObjectUploader({
 }: ObjectUploaderProps) {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadInProgressRef = useRef(false);
 
   const handleClick = () => {
+    if (uploadInProgressRef.current) return;
     fileInputRef.current?.click();
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (uploadInProgressRef.current) return;
 
     if (file.size > maxFileSize) {
       onError?.(`File size must be less than ${Math.round(maxFileSize / 1024 / 1024)}MB`);
@@ -43,6 +47,7 @@ export function ObjectUploader({
       return;
     }
 
+    uploadInProgressRef.current = true;
     setIsUploading(true);
     try {
       const formData = new FormData();
@@ -65,6 +70,7 @@ export function ObjectUploader({
       console.error("Upload error:", error);
       onError?.(error instanceof Error ? error.message : "Upload failed");
     } finally {
+      uploadInProgressRef.current = false;
       setIsUploading(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
