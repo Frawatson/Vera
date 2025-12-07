@@ -641,7 +641,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Object not found" });
       }
       
-      await objectStorageService.downloadObject(objectName, res);
+      await objectStorageService.downloadObjectByName(objectName, res);
     } catch (error) {
       if (error instanceof ObjectNotFoundError) {
         return res.status(404).json({ error: "Object not found" });

@@ -7,11 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Shield, User, MapPin, Heart, Camera, ArrowRight, ArrowLeft, Check, X, AlertCircle, Sparkles, Plus, Trash2 } from "lucide-react";
+import { Shield, User, MapPin, Heart, Camera, ArrowRight, ArrowLeft, Check, X, AlertCircle, Sparkles, Plus, Trash2, Upload, Loader2, Navigation } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAddPhoto } from "@/lib/api";
+import { ObjectUploader } from "@/components/ObjectUploader";
 
 const INTEREST_OPTIONS = [
   "Travel", "Fitness", "Cooking", "Reading", "Music", "Art", 
@@ -46,7 +47,77 @@ export default function Onboarding() {
     photos: [] as string[],
   });
   const [newPhotoUrl, setNewPhotoUrl] = useState("");
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
   const addPhoto = useAddPhoto();
+
+  const handleGetLocation = () => {
+    if (!navigator.geolocation) {
+      toast({
+        variant: "destructive",
+        title: "Geolocation not supported",
+        description: "Your browser doesn't support location services.",
+      });
+      return;
+    }
+
+    setIsGettingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          const response = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+          );
+          const data = await response.json();
+          const city = data.city || data.locality || "";
+          const state = data.principalSubdivision || "";
+          const locationString = city && state ? `${city}, ${state}` : city || state || `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`;
+          updateField("location", locationString);
+          toast({
+            title: "Location found",
+            description: `We found: ${locationString}`,
+          });
+        } catch (error) {
+          updateField("location", `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+        }
+        setIsGettingLocation(false);
+      },
+      (error) => {
+        setIsGettingLocation(false);
+        let message = "Unable to get your location.";
+        if (error.code === error.PERMISSION_DENIED) {
+          message = "Location permission denied. Please enable it in your browser.";
+        }
+        toast({
+          variant: "destructive",
+          title: "Location error",
+          description: message,
+        });
+      },
+      { timeout: 10000, enableHighAccuracy: false }
+    );
+  };
+
+  const handlePhotoUploadComplete = (url: string) => {
+    if (formData.photos.length < 6) {
+      setFormData(prev => ({
+        ...prev,
+        photos: [...prev.photos, url]
+      }));
+      toast({
+        title: "Photo uploaded",
+        description: "Your photo has been added successfully.",
+      });
+    }
+  };
+
+  const handlePhotoUploadError = (error: string) => {
+    toast({
+      variant: "destructive",
+      title: "Upload failed",
+      description: error,
+    });
+  };
 
   useEffect(() => {
     if (user && !initialized) {
@@ -307,14 +378,33 @@ export default function Onboarding() {
                     </span>
                   )}
                 </Label>
-                <Input
-                  id="location"
-                  placeholder="City, State"
-                  value={formData.location}
-                  onChange={(e) => updateField("location", e.target.value)}
-                  className={`mt-1 ${errors.location ? "border-destructive focus-visible:ring-destructive" : ""}`}
-                  data-testid="input-location"
-                />
+                <div className="flex gap-2 mt-1">
+                  <Input
+                    id="location"
+                    placeholder="City, State"
+                    value={formData.location}
+                    onChange={(e) => updateField("location", e.target.value)}
+                    className={`flex-1 ${errors.location ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                    data-testid="input-location"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleGetLocation}
+                    disabled={isGettingLocation}
+                    className="shrink-0"
+                    data-testid="button-use-location"
+                  >
+                    {isGettingLocation ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Navigation className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Type your location or click the button to use your current location
+                </p>
               </div>
               
               <div>
@@ -462,29 +552,50 @@ export default function Onboarding() {
               )}
               
               {formData.photos.length < 6 && (
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Paste an image URL"
-                    value={newPhotoUrl}
-                    onChange={(e) => setNewPhotoUrl(e.target.value)}
-                    className="flex-1"
-                    data-testid="input-image-url"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addPhotoUrl();
-                      }
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    onClick={addPhotoUrl}
-                    disabled={!newPhotoUrl.trim()}
-                    className="bg-gold text-primary hover:bg-gold/90"
-                    data-testid="button-add-photo"
+                <div className="space-y-3">
+                  <ObjectUploader
+                    onUploadComplete={handlePhotoUploadComplete}
+                    onError={handlePhotoUploadError}
+                    buttonClassName="w-full bg-gold text-primary hover:bg-gold/90"
+                    disabled={formData.photos.length >= 6}
                   >
-                    <Plus className="h-4 w-4" />
-                  </Button>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Upload Photo
+                  </ObjectUploader>
+                  
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white px-2 text-muted-foreground">or paste URL</span>
+                    </div>
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Paste an image URL"
+                      value={newPhotoUrl}
+                      onChange={(e) => setNewPhotoUrl(e.target.value)}
+                      className="flex-1"
+                      data-testid="input-image-url"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addPhotoUrl();
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      onClick={addPhotoUrl}
+                      disabled={!newPhotoUrl.trim()}
+                      className="bg-gold text-primary hover:bg-gold/90"
+                      data-testid="button-add-photo"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               )}
               

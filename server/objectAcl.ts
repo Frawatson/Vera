@@ -40,6 +40,7 @@ abstract class BaseObjectAccessGroup implements ObjectAccessGroup {
     public readonly type: ObjectAccessGroupType,
     public readonly id: string,
   ) {}
+
   public abstract hasMember(userId: string): Promise<boolean>;
 }
 
@@ -60,6 +61,7 @@ export async function setObjectAclPolicy(
   if (!exists) {
     throw new Error(`Object not found: ${objectFile.name}`);
   }
+
   await objectFile.setMetadata({
     metadata: {
       [ACL_POLICY_METADATA_KEY]: JSON.stringify(aclPolicy),
@@ -91,18 +93,22 @@ export async function canAccessObject({
   if (!aclPolicy) {
     return false;
   }
+
   if (
     aclPolicy.visibility === "public" &&
     requestedPermission === ObjectPermission.READ
   ) {
     return true;
   }
+
   if (!userId) {
     return false;
   }
+
   if (aclPolicy.owner === userId) {
     return true;
   }
+
   for (const rule of aclPolicy.aclRules || []) {
     const accessGroup = createObjectAccessGroup(rule.group);
     if (
@@ -112,5 +118,6 @@ export async function canAccessObject({
       return true;
     }
   }
+
   return false;
 }
