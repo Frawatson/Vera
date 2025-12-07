@@ -38,6 +38,11 @@ export async function registerRoutes(
   
   await setupAuth(app);
 
+  // Serve uploaded photos from the uploads directory
+  const path = await import("path");
+  const express = await import("express");
+  app.use("/uploads", express.default.static(path.join(process.cwd(), "uploads")));
+
   app.get("/api/users", isAuthenticated, async (req: any, res) => {
     try {
       const { minAge, maxAge, location, interests } = req.query;
@@ -602,9 +607,9 @@ export async function registerRoutes(
     }
   });
 
-  // Object Storage Routes
+  // Photo Upload Routes (using local filesystem)
   
-  // Upload photo directly to server then to object storage
+  // Upload photo to local uploads directory
   app.post("/api/photos/upload", isAuthenticated, upload.single("file"), async (req: any, res) => {
     try {
       const currentUserId = req.user?.id;
@@ -613,41 +618,35 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No file uploaded" });
       }
       
-      const objectPath = await objectStorageService.uploadFromBuffer(
-        req.file.buffer,
-        req.file.mimetype
-      );
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const crypto = await import("crypto");
+      
+      // Generate unique filename
+      const ext = req.file.mimetype.split('/')[1] || 'jpg';
+      const filename = `${crypto.randomUUID()}.${ext}`;
+      const uploadDir = path.join(process.cwd(), 'uploads');
+      
+      // Ensure uploads directory exists
+      await fs.mkdir(uploadDir, { recursive: true });
+      
+      // Save file
+      const filePath = path.join(uploadDir, filename);
+      await fs.writeFile(filePath, req.file.buffer);
+      
+      // Create URL path
+      const url = `/uploads/${filename}`;
       
       const photo = await storage.addUserPhoto({
         userId: currentUserId,
-        url: objectPath,
+        url: url,
         isPrimary: false,
       });
       
       res.status(201).json(photo);
     } catch (error) {
       console.error("Error uploading photo:", error);
-      res.status(500).json({ error: "Failed to upload photo. Make sure object storage is configured." });
-    }
-  });
-
-  // Serve uploaded objects
-  app.get("/objects/*", async (req: any, res) => {
-    try {
-      const objectPath = req.path;
-      const objectName = objectStorageService.getObjectNameFromPath(objectPath);
-      
-      if (!objectName) {
-        return res.status(404).json({ error: "Object not found" });
-      }
-      
-      await objectStorageService.downloadObjectByName(objectName, res);
-    } catch (error) {
-      if (error instanceof ObjectNotFoundError) {
-        return res.status(404).json({ error: "Object not found" });
-      }
-      console.error("Error serving object:", error);
-      res.status(500).json({ error: "Failed to serve object" });
+      res.status(500).json({ error: "Failed to upload photo" });
     }
   });
 

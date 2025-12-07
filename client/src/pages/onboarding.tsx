@@ -562,40 +562,6 @@ export default function Onboarding() {
                     <Upload className="h-4 w-4 mr-2" />
                     Upload Photo
                   </ObjectUploader>
-                  
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t" />
-                    </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-white px-2 text-muted-foreground">or paste URL</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Paste an image URL"
-                      value={newPhotoUrl}
-                      onChange={(e) => setNewPhotoUrl(e.target.value)}
-                      className="flex-1"
-                      data-testid="input-image-url"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addPhotoUrl();
-                        }
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      onClick={addPhotoUrl}
-                      disabled={!newPhotoUrl.trim()}
-                      className="bg-gold text-primary hover:bg-gold/90"
-                      data-testid="button-add-photo"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
                 </div>
               )}
               
