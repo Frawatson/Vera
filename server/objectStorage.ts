@@ -269,6 +269,38 @@ export class ObjectStorageService {
     
     await this.downloadObject(file, res, cacheTtlSec);
   }
+
+  async deleteObjectByPath(objectPath: string): Promise<boolean> {
+    try {
+      if (!objectPath.startsWith("/objects/")) {
+        console.log("Cannot delete non-object path:", objectPath);
+        return false;
+      }
+
+      const entityId = objectPath.slice("/objects/".length);
+      let entityDir = this.getPrivateObjectDir();
+      if (!entityDir.endsWith("/")) {
+        entityDir = `${entityDir}/`;
+      }
+      const objectEntityPath = `${entityDir}${entityId}`;
+      const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+      const bucket = objectStorageClient.bucket(bucketName);
+      const file = bucket.file(objectName);
+      
+      const [exists] = await file.exists();
+      if (!exists) {
+        console.log("Object does not exist, nothing to delete:", objectPath);
+        return true;
+      }
+      
+      await file.delete();
+      console.log("Successfully deleted object:", objectPath);
+      return true;
+    } catch (error) {
+      console.error("Error deleting object:", error);
+      return false;
+    }
+  }
 }
 
 function parseObjectPath(path: string): {

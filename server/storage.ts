@@ -1,6 +1,9 @@
 import { db } from './db';
 import { users, connections, messages, reviews, userPhotos, blockedUsers, userReports, pushSubscriptions, verificationRequests, type User, type InsertUser, type UpsertUser, type Connection, type InsertConnection, type Message, type InsertMessage, type Review, type InsertReview, type UserPhoto, type InsertUserPhoto, type BlockedUser, type InsertBlockedUser, type UserReport, type InsertUserReport, type PushSubscription, type InsertPushSubscription, type VerificationRequest, type InsertVerificationRequest } from '@shared/schema';
 import { eq, and, or, sql, desc, asc, ne, notInArray } from 'drizzle-orm';
+import { ObjectStorageService } from './objectStorage';
+
+const objectStorage = new ObjectStorageService();
 
 export interface DiscoveryFilters {
   currentUserId: string;
@@ -47,7 +50,8 @@ export interface IStorage {
   
   addUserPhoto(photo: InsertUserPhoto): Promise<UserPhoto>;
   getUserPhotos(userId: string): Promise<UserPhoto[]>;
-  deleteUserPhoto(id: string): Promise<boolean>;
+  getPhotoById(id: string): Promise<UserPhoto | undefined>;
+  deleteUserPhoto(userId: string, photoId: string): Promise<boolean>;
   setPrimaryPhoto(userId: string, photoId: string): Promise<UserPhoto | undefined>;
   
   blockUser(blockerId: string, blockedId: string): Promise<BlockedUser>;
@@ -403,7 +407,17 @@ export class DrizzleStorage implements IStorage {
       ...photo,
       isPrimary,
     }).returning();
-    return result[0];
+    
+    const newPhoto = result[0];
+    
+    // If this is the primary photo, also update user.image
+    if (newPhoto.isPrimary) {
+      await db.update(users)
+        .set({ image: newPhoto.url })
+        .where(eq(users.id, photo.userId));
+    }
+    
+    return newPhoto;
   }
 
   async getUserPhotos(userId: string): Promise<UserPhoto[]> {
@@ -412,21 +426,89 @@ export class DrizzleStorage implements IStorage {
       .orderBy(desc(userPhotos.isPrimary), asc(userPhotos.createdAt));
   }
 
-  async deleteUserPhoto(id: string): Promise<boolean> {
-    const result = await db.delete(userPhotos).where(eq(userPhotos.id, id)).returning();
-    return result.length > 0;
+  async getPhotoById(id: string): Promise<UserPhoto | undefined> {
+    const result = await db.select().from(userPhotos).where(eq(userPhotos.id, id)).limit(1);
+    return result[0];
+  }
+
+  async deleteUserPhoto(userId: string, photoId: string): Promise<boolean> {
+    // Get the photo first to check if it's primary and get the URL
+    const photo = await this.getPhotoById(photoId);
+    if (!photo || photo.userId !== userId) {
+      return false;
+    }
+    
+    const wasPrimary = photo.isPrimary;
+    const photoUrl = photo.url;
+    
+    // Delete from database
+    const result = await db.delete(userPhotos).where(eq(userPhotos.id, photoId)).returning();
+    if (result.length === 0) {
+      return false;
+    }
+    
+    // Try to delete from object storage
+    if (photoUrl.startsWith('/objects/')) {
+      try {
+        const deleted = await objectStorage.deleteObjectByPath(photoUrl);
+        if (!deleted) {
+          console.warn('Object storage deletion returned false for:', photoUrl);
+        }
+      } catch (err) {
+        console.error('Failed to delete photo from object storage:', err);
+        // Continue - DB record is already deleted, storage cleanup can be retried later
+      }
+    }
+    
+    // If the deleted photo was primary, promote another photo or clear user.image
+    if (wasPrimary) {
+      const remainingPhotos = await this.getUserPhotos(userId);
+      if (remainingPhotos.length > 0) {
+        // Promote the first remaining photo to primary
+        const photoToPromote = remainingPhotos[0];
+        const [promotedPhoto] = await db.update(userPhotos)
+          .set({ isPrimary: true })
+          .where(eq(userPhotos.id, photoToPromote.id))
+          .returning();
+        
+        if (promotedPhoto) {
+          await db.update(users)
+            .set({ image: promotedPhoto.url })
+            .where(eq(users.id, userId));
+        }
+      } else {
+        // No photos left, clear user.image
+        await db.update(users)
+          .set({ image: null })
+          .where(eq(users.id, userId));
+      }
+    }
+    
+    return true;
   }
 
   async setPrimaryPhoto(userId: string, photoId: string): Promise<UserPhoto | undefined> {
+    // Reset all photos to not primary
     await db.update(userPhotos)
       .set({ isPrimary: false })
       .where(eq(userPhotos.userId, userId));
     
+    // Set the selected photo as primary
     const result = await db.update(userPhotos)
       .set({ isPrimary: true })
       .where(and(eq(userPhotos.id, photoId), eq(userPhotos.userId, userId)))
       .returning();
-    return result[0];
+    
+    const newPrimary = result[0];
+    
+    // Update user.image with the new primary photo URL
+    if (newPrimary) {
+      await db.update(users)
+        .set({ image: newPrimary.url })
+        .where(eq(users.id, userId));
+    }
+    
+    return newPrimary;
   }
 
   async blockUser(blockerId: string, blockedId: string): Promise<BlockedUser> {

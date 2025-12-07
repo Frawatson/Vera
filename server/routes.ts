@@ -424,7 +424,7 @@ export async function registerRoutes(
         return res.status(403).json({ error: "You can only delete your own photos" });
       }
       
-      const success = await storage.deleteUserPhoto(req.params.photoId);
+      const success = await storage.deleteUserPhoto(req.params.userId, req.params.photoId);
       if (!success) {
         return res.status(404).json({ error: "Photo not found" });
       }
