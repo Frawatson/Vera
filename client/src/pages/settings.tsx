@@ -259,26 +259,15 @@ export default function SettingsPage() {
     });
   };
 
-  const handlePhotoUpload = useCallback(async (file: File) => {
+  const handlePhotoUploadComplete = useCallback(async (url: string) => {
     if (!user?.id) return;
-    
-    const formData = new FormData();
-    formData.append("file", file);
-    
-    const response = await fetch("/api/photos/upload", {
-      method: "POST",
-      body: formData,
-      credentials: "include",
-    });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Upload failed");
-    }
-    
     await queryClient.invalidateQueries({ queryKey: [`/api/users/${user.id}/photos`] });
     toast({ title: "Photo Uploaded", description: "Your photo has been added successfully." });
   }, [user?.id, toast]);
+
+  const handlePhotoUploadError = useCallback((error: string) => {
+    toast({ variant: "destructive", title: "Upload Failed", description: error });
+  }, [toast]);
 
   const handleDeletePhoto = (photoId: string) => {
     if (!user?.id) return;
@@ -458,8 +447,8 @@ export default function SettingsPage() {
                     <div className="flex gap-2">
                       <ObjectUploader
                         maxFileSize={5 * 1024 * 1024}
-                        allowedFileTypes={["image/*"]}
-                        onUpload={handlePhotoUpload}
+                        onUploadComplete={handlePhotoUploadComplete}
+                        onError={handlePhotoUploadError}
                         buttonClassName="bg-gold text-primary hover:bg-gold/90"
                       >
                         <Upload className="h-4 w-4 mr-2" />
