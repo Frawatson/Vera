@@ -66,7 +66,6 @@ export function ReviewModal({ isOpen, onClose, userId }: ReviewModalProps) {
     
     createReview.mutate(
       {
-        reviewerId: user.id,
         reviewedId: userId,
         safetyRating,
         profileAccuracy,

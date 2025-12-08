@@ -37,6 +37,7 @@ export interface IStorage {
   getConnectionById(id: string): Promise<Connection | undefined>;
   getExistingConnection(userId1: string, userId2: string): Promise<Connection | undefined>;
   updateConnectionStatus(id: string, status: string): Promise<Connection | undefined>;
+  confirmDate(connectionId: string): Promise<Connection | undefined>;
   getPendingRequestsForUser(userId: string): Promise<Connection[]>;
   
   createMessage(message: InsertMessage): Promise<Message>;
@@ -300,6 +301,18 @@ export class DrizzleStorage implements IStorage {
     const result = await db.update(connections)
       .set({ status, updatedAt: new Date() })
       .where(eq(connections.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async confirmDate(connectionId: string): Promise<Connection | undefined> {
+    const result = await db.update(connections)
+      .set({ 
+        dateConfirmed: true, 
+        dateConfirmedAt: new Date(),
+        updatedAt: new Date() 
+      })
+      .where(eq(connections.id, connectionId))
       .returning();
     return result[0];
   }

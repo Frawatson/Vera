@@ -22,9 +22,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
-import { useConnections, useConversation, useSendMessage, useUsers } from "@/lib/api";
+import { useConnections, useConversation, useSendMessage, useUsers, useConfirmDate } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
+import { CalendarCheck } from "lucide-react";
 
 export default function Chat() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -40,6 +41,16 @@ export default function Chat() {
   const { data: connections = [] } = useConnections(currentUserId, "accepted");
   const { data: allUsers = [] } = useUsers();
   const sendMessage = useSendMessage();
+  const confirmDate = useConfirmDate();
+  
+  // Get the connection for the selected user
+  const activeConnection = useMemo(() => {
+    if (!selectedUserId) return null;
+    return connections.find(conn => 
+      (conn.requesterId === currentUserId && conn.receiverId === selectedUserId) ||
+      (conn.receiverId === currentUserId && conn.requesterId === selectedUserId)
+    );
+  }, [connections, currentUserId, selectedUserId]);
   
   // Get list of connected user IDs
   const connectedUserIds = useMemo(() => {
@@ -245,6 +256,36 @@ export default function Chat() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      {activeConnection && !activeConnection.dateConfirmed && (
+                        <DropdownMenuItem 
+                          className="gap-2 text-emerald-600"
+                          onClick={() => {
+                            confirmDate.mutate(activeConnection.id, {
+                              onSuccess: () => {
+                                toast({
+                                  title: "Date Confirmed!",
+                                  description: "You can now leave a review for this person.",
+                                });
+                              },
+                              onError: () => {
+                                toast({
+                                  variant: "destructive",
+                                  title: "Error",
+                                  description: "Failed to confirm date.",
+                                });
+                              },
+                            });
+                          }}
+                          data-testid="button-confirm-date"
+                        >
+                          <CalendarCheck className="h-4 w-4" /> Confirm Date
+                        </DropdownMenuItem>
+                      )}
+                      {activeConnection?.dateConfirmed && (
+                        <DropdownMenuItem className="gap-2 text-emerald-600" disabled>
+                          <CalendarCheck className="h-4 w-4" /> Date Confirmed ✓
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem className="text-destructive gap-2">
                         <ShieldAlert className="h-4 w-4" /> Report User
                       </DropdownMenuItem>

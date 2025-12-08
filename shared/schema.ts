@@ -62,6 +62,8 @@ export const connections = pgTable("connections", {
   requesterId: varchar("requester_id").notNull().references(() => users.id),
   receiverId: varchar("receiver_id").notNull().references(() => users.id),
   status: text("status").notNull().default("pending"), // pending, accepted, rejected
+  dateConfirmed: boolean("date_confirmed").notNull().default(false), // true when both users confirm they went on a date
+  dateConfirmedAt: timestamp("date_confirmed_at"), // when the date was confirmed
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -70,6 +72,8 @@ export const insertConnectionSchema = createInsertSchema(connections).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+  dateConfirmed: true,
+  dateConfirmedAt: true,
 });
 
 export type InsertConnection = z.infer<typeof insertConnectionSchema>;

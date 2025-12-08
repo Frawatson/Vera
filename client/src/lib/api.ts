@@ -102,6 +102,20 @@ export function useUpdateConnection() {
   });
 }
 
+export function useConfirmDate() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (connectionId: string) => {
+      const res = await apiRequest("POST", `/api/connections/${connectionId}/confirm-date`, {});
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/connections"] });
+    },
+  });
+}
+
 // Message API hooks
 export function useConversation(userId: string | undefined, otherUserId: string | undefined) {
   const params = new URLSearchParams();
@@ -169,11 +183,14 @@ export function useReviews(userId: string | undefined) {
   });
 }
 
+// Client-side review input type (reviewerId is set by server from authenticated user)
+export type CreateReviewInput = Omit<InsertReview, "reviewerId">;
+
 export function useCreateReview(reviewedUserId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: InsertReview) => {
+    mutationFn: async (data: CreateReviewInput) => {
       const res = await apiRequest("POST", "/api/reviews", data);
       return await res.json();
     },

@@ -268,6 +268,40 @@ export async function registerRoutes(
     }
   });
 
+  // Confirm a date between connected users
+  app.post("/api/connections/:id/confirm-date", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user?.id;
+      const connectionId = req.params.id;
+      
+      const connection = await storage.getConnectionById(connectionId);
+      if (!connection) {
+        return res.status(404).json({ error: "Connection not found" });
+      }
+      
+      // Check if user is part of this connection
+      if (connection.requesterId !== currentUserId && connection.receiverId !== currentUserId) {
+        return res.status(403).json({ error: "You are not part of this connection" });
+      }
+      
+      // Check if connection is accepted
+      if (connection.status !== "accepted") {
+        return res.status(400).json({ error: "Connection must be accepted to confirm a date" });
+      }
+      
+      // Check if date already confirmed
+      if (connection.dateConfirmed) {
+        return res.status(400).json({ error: "Date already confirmed" });
+      }
+      
+      const updatedConnection = await storage.confirmDate(connectionId);
+      res.json(updatedConnection);
+    } catch (error) {
+      console.error("Error confirming date:", error);
+      res.status(500).json({ error: "Failed to confirm date" });
+    }
+  });
+
   app.post("/api/messages", isAuthenticated, async (req: any, res) => {
     try {
       const currentUserId = req.user?.id;
@@ -355,9 +389,48 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/reviews", async (req, res) => {
+  app.post("/api/reviews", isAuthenticated, async (req: any, res) => {
     try {
-      const validatedData = insertReviewSchema.parse(req.body);
+      const currentUserId = req.user?.id;
+      if (!currentUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { reviewedId, safetyRating, profileAccuracy, behaviorComments } = req.body;
+      
+      if (!reviewedId) {
+        return res.status(400).json({ error: "reviewedId is required" });
+      }
+      
+      if (reviewedId === currentUserId) {
+        return res.status(400).json({ error: "You cannot review yourself" });
+      }
+      
+      // Check if there's a connection with confirmed date
+      const connection = await storage.getExistingConnection(currentUserId, reviewedId);
+      
+      if (!connection) {
+        return res.status(400).json({ error: "You must be connected with this user to leave a review" });
+      }
+      
+      if (connection.status !== "accepted") {
+        return res.status(400).json({ error: "Connection must be accepted to leave a review" });
+      }
+      
+      if (!connection.dateConfirmed) {
+        return res.status(400).json({ error: "You must confirm a date before leaving a review" });
+      }
+      
+      // Build the review data with authenticated user as reviewer (ignore any client-provided reviewerId)
+      const reviewData = {
+        reviewerId: currentUserId,
+        reviewedId,
+        safetyRating,
+        profileAccuracy,
+        behaviorComments,
+      };
+      
+      const validatedData = insertReviewSchema.parse(reviewData);
       const review = await storage.createReview(validatedData);
       res.status(201).json(review);
     } catch (error: any) {

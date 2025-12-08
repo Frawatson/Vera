@@ -86,6 +86,7 @@ export default function Profile() {
 
   const isConnected = existingConnection?.status === "accepted";
   const isPending = existingConnection?.status === "pending";
+  const hasConfirmedDate = existingConnection?.dateConfirmed === true;
 
   const handleConnect = () => {
     if (!id || !currentUserId) return;
@@ -373,13 +374,15 @@ export default function Profile() {
                     <Heart className="mr-2 h-4 w-4" /> Connect
                   </Button>
                 )}
-                <Button 
-                  variant="outline"
-                  onClick={() => setIsReviewOpen(true)}
-                  data-testid="button-leave-review"
-                >
-                  <Star className="mr-2 h-4 w-4" /> Review
-                </Button>
+                {hasConfirmedDate && (
+                  <Button 
+                    variant="outline"
+                    onClick={() => setIsReviewOpen(true)}
+                    data-testid="button-leave-review"
+                  >
+                    <Star className="mr-2 h-4 w-4" /> Review
+                  </Button>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="icon" data-testid="button-more-options">
