@@ -3,6 +3,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { useDiscoveryUsers, useCreateConnection, useConnections } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Users, SlidersHorizontal, X } from "lucide-react";
@@ -25,6 +26,7 @@ import {
 
 export default function Discover() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [ageRange, setAgeRange] = useState<[number, number]>([18, 65]);
@@ -45,10 +47,26 @@ export default function Discover() {
 
   const handleConnect = (userId: string) => {
     if (!user?.id) return;
+    const targetUser = users.find(u => u.id === userId);
+    const targetName = targetUser?.name || "this person";
     createConnection.mutate({
       requesterId: user.id,
       receiverId: userId,
       status: "pending",
+    }, {
+      onSuccess: () => {
+        toast({
+          title: "Connection Request Sent!",
+          description: `Your request to connect with ${targetName} has been sent. They'll be notified when they log in.`,
+        });
+      },
+      onError: () => {
+        toast({
+          variant: "destructive",
+          title: "Failed to send request",
+          description: "Please try again later.",
+        });
+      }
     });
   };
 
